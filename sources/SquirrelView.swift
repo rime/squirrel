@@ -23,7 +23,27 @@ extension NSAttributedString.Key {
 }
 
 final class SquirrelView: NSView {
+  static let gridShadowPadding: CGFloat = 16
+
   let textView: NSTextView
+  let gridOverlayView: SquirrelGridOverlayView
+  let gridActivePillView: SquirrelGridPillView
+  let gridHighlightOverlayView: SquirrelGridOverlayView
+  var gridLayout: SquirrelGridLayout?
+  var gridContentOrigin = NSPoint(x: SquirrelView.gridShadowPadding, y: SquirrelView.gridShadowPadding)
+
+  var gridRootLayer: CALayer?
+  lazy var gridShadowLayer = CALayer()
+  lazy var gridCardClipLayer = CALayer()
+  lazy var gridPreeditBgLayer = CALayer()
+  lazy var gridPreeditHighlightLayer = CALayer()
+  lazy var gridHoverLayer = CALayer()
+  lazy var gridActiveCellLayer = CALayer()
+  lazy var gridFallbackActiveCellLayer = CALayer()
+  lazy var gridActiveRowBorderLayer = CALayer()
+  lazy var gridDividerLayer = CALayer()
+  lazy var gridChevronLayer = CAShapeLayer()
+  var gridAnimationState = SquirrelGridAnimationState()
 
   private let squirrelLayoutDelegate: SquirrelLayoutDelegate
   var candidateRanges: [NSRange] = []
@@ -59,6 +79,9 @@ final class SquirrelView: NSView {
     textView.isEditable = false
     textView.isSelectable = false
     textView.textLayoutManager?.delegate = squirrelLayoutDelegate
+    gridOverlayView = SquirrelGridOverlayView(frame: frameRect, drawsHighlightedText: false)
+    gridActivePillView = SquirrelGridPillView(frame: frameRect)
+    gridHighlightOverlayView = SquirrelGridOverlayView(frame: frameRect, drawsHighlightedText: true)
     super.init(frame: frameRect)
     textContainer.lineFragmentPadding = 0
     self.wantsLayer = true
@@ -117,6 +140,7 @@ final class SquirrelView: NSView {
 
   // swiftlint:disable:next function_parameter_count
   func drawView(candidateRanges: [NSRange], hilightedIndex: Int, preeditRange: NSRange, highlightedPreeditRange: NSRange, canPageUp: Bool, canPageDown: Bool) {
+    leaveGridMode()
     self.candidateRanges = candidateRanges
     self.hilightedIndex = hilightedIndex
     self.preeditRange = preeditRange
@@ -128,6 +152,9 @@ final class SquirrelView: NSView {
 
   // swiftlint:disable:next cyclomatic_complexity
   override func draw(_ dirtyRect: NSRect) {
+    if gridLayout != nil {
+      return
+    }
     var backgroundPath: CGPath?
     var preeditPath: CGPath?
     var candidatePaths: CGMutablePath?
