@@ -7,7 +7,7 @@
 
 import AppKit
 
-final class SquirrelConfig {
+final class SquirrelConfig: SquirrelConfigReading {
   private let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
   private(set) var isOpen = false
 
@@ -63,6 +63,19 @@ final class SquirrelConfig {
       return value
     }
     return baseConfig?.getBool(option)
+  }
+
+  func getInt(_ option: String) -> Int? {
+    if let cachedValue = cachedValue(of: Int.self, forKey: option) {
+      return cachedValue
+    }
+    var value: Int32 = 0
+    if isOpen && rimeAPI.config_get_int(&config, option, &value) {
+      let intValue = Int(value)
+      cache[option] = intValue
+      return intValue
+    }
+    return baseConfig?.getInt(option)
   }
 
   func getDouble(_ option: String) -> CGFloat? {
