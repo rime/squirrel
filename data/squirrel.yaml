@@ -32,6 +32,12 @@ style:
 
   # horizontal is Deprecated since 0.36, Squirrel 0.15, removed since 1.0.1
   candidate_list_layout: stacked  # stacked | linear
+  # Capsule for a single horizontal candidate row with inline preedit and no paging controls.
+  candidate_capsule: false
+  # Extra gap in points between horizontally arranged candidates in linear layout.
+  candidate_spacing: 0
+  # Glass material when translucency is enabled on macOS 26 or later.
+  glass_style: regular  # regular | clear
   text_orientation: horizontal  # horizontal | vertical
   inline_preedit: true
   # Whether to embed selected candidate as text in input field
