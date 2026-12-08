@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import CoreText
 
 private class SquirrelLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
   func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, shouldBreakLineBefore location: any NSTextLocation, hyphenating: Bool) -> Bool {
@@ -115,6 +116,26 @@ final class SquirrelView: NSView {
     return NSRect(x: x0, y: y0, width: x1-x0, height: y1-y0)
   }
 
+  private var hasSingleCandidateRow: Bool {
+    guard let first = candidateRanges.first, let last = candidateRanges.last,
+          let range = convert(range: NSUnionRange(first, last)) else { return false }
+    var segments = 0
+    textLayoutManager.enumerateTextSegments(in: range, type: .selection, options: [.rangeNotRequired]) { _, _, _, _ in
+      segments += 1
+      return segments < 2
+    }
+    return segments == 1
+  }
+
+  private func candidateInk(_ range: NSRange, in text: NSAttributedString) -> ClosedRange<CGFloat>? {
+    guard let textRange = convert(range: range), NSMaxRange(range) <= text.length else { return nil }
+    let line = CTLineCreateWithAttributedString(text.attributedSubstring(from: range))
+    let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+    let origin = contentRect(range: textRange).minX + currentTheme.edgeInset.width
+    guard glyphs.width > 0, origin.isFinite else { return nil }
+    return (origin + glyphs.minX)...(origin + glyphs.maxX)
+  }
+
   // swiftlint:disable:next function_parameter_count
   func drawView(candidateRanges: [NSRange], hilightedIndex: Int, preeditRange: NSRange, highlightedPreeditRange: NSRange, canPageUp: Bool, canPageDown: Bool) {
     self.candidateRanges = candidateRanges
@@ -210,7 +231,37 @@ final class SquirrelView: NSView {
     }
 
     NSBezierPath.defaultLineWidth = 0
-    backgroundPath = drawSmoothLines(rectVertex(of: backgroundRect), straightCorner: Set(), alpha: 0.3 * theme.cornerRadius, beta: 1.4 * theme.cornerRadius)
+    if theme.candidateCapsule && theme.linear && !theme.vertical && !theme.showPaging
+      && preeditRange.length == 0 && hasSingleCandidateRow,
+       let text = textContentStorage.attributedString,
+       let first = candidateRanges.first.flatMap({ candidateInk($0, in: text) }),
+       let last = candidateRanges.last.flatMap({ candidateInk($0, in: text) }),
+       first.lowerBound < last.upperBound {
+      let inset: CGFloat = 3
+      let padding = max(0, min(9, first.lowerBound - backgroundRect.minX - inset,
+                               backgroundRect.maxX - last.upperBound - inset))
+      let left = max(backgroundRect.minX, first.lowerBound - padding - inset)
+      let right = min(backgroundRect.maxX, last.upperBound + padding + inset)
+      let capsule = CGRect(x: left, y: backgroundRect.minY, width: right - left, height: backgroundRect.height)
+      let radius = min(capsule.width, capsule.height) / 2
+      backgroundPath = CGPath(roundedRect: capsule, cornerWidth: radius, cornerHeight: radius, transform: nil)
+
+      if highlightedPath != nil, candidateRanges.indices.contains(hilightedIndex),
+         let ink = candidateInk(candidateRanges[hilightedIndex], in: text) {
+        let inner = capsule.insetBy(dx: inset, dy: inset)
+        let highlightLeft = max(inner.minX, ink.lowerBound - padding)
+        let highlightRight = min(inner.maxX, ink.upperBound + padding)
+        let highlight = CGRect(x: highlightLeft, y: inner.minY,
+                               width: highlightRight - highlightLeft, height: inner.height)
+        if highlight.width > 0, highlight.height > 0 {
+          let highlightRadius = min(highlight.width, highlight.height) / 2
+          highlightedPath = CGPath(roundedRect: highlight, cornerWidth: highlightRadius,
+                                   cornerHeight: highlightRadius, transform: nil).mutableCopy()
+        }
+      }
+    } else {
+      backgroundPath = drawSmoothLines(rectVertex(of: backgroundRect), straightCorner: Set(), alpha: 0.3 * theme.cornerRadius, beta: 1.4 * theme.cornerRadius)
+    }
 
     self.layer?.sublayers = nil
     let backPath = backgroundPath?.mutableCopy()

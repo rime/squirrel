@@ -248,7 +248,11 @@ final class SquirrelPanel: NSPanel {
         preventLineBreaks(in: line)
       }
 
-      let lineSeparator = NSAttributedString(string: linear ? "  " : "\n", attributes: attrs)
+      let lineSeparator = NSMutableAttributedString(string: linear ? "  " : "\n", attributes: attrs)
+      if linear && !vertical && theme.candidateSpacing > 0 {
+        lineSeparator.addAttribute(.kern, value: theme.candidateSpacing,
+                                   range: NSRange(location: 1, length: 1))
+      }
       if i > 0 {
         text.append(lineSeparator)
       }
@@ -508,6 +512,12 @@ private extension SquirrelPanel {
       var backFrame = subviewFrame
       backFrame.size.width += theme.pagingOffset
       back.frame = backFrame
+      if #available(macOS 26.0, *), let glass = back as? NSGlassEffectView {
+        let style: NSGlassEffectView.Style = theme.clearGlass ? .clear : .regular
+        if glass.style != style {
+          glass.style = style
+        }
+      }
       back.appearance = NSApp.effectiveAppearance
       back.isHidden = false
     } else {
