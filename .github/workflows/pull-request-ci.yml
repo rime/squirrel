@@ -27,11 +27,12 @@ jobs:
       - name: Build Squirrel
         run: ./action-build.sh package
 
-      - name: Install periphery
-        run: brew install periphery
-
       - name: Check Unused Code
-        run: periphery scan --relative-results --skip-build --index-store-path build/Index.noindex/DataStore
+        uses: tiny-earth-moon/outskirts-action@5117a931f8d40c04e2888b59788990a4be36af15 # v1.2.0
+        with:
+          version: '3.33.0'
+          fail-on-results: false
+          args: --quiet --derived-data-path build
 
       - name: Upload Squirrel artifact
         uses: actions/upload-artifact@v6
