@@ -11,15 +11,15 @@ final class SquirrelInputController: IMKInputController {
   private static let keyRollOver = 50
   private static var unknownAppCnt: UInt = 0
 
-  private weak var client: IMKTextInput?
-  private let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
+  private(set) weak var client: IMKTextInput?
+  let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
   private var preedit: String = ""
   private var selRange: NSRange = .empty
   private var caretPos: Int = 0
   private var lastModifiers: NSEvent.ModifierFlags = .init()
-  private var session: RimeSessionId = 0
-  private var schemaId: String = ""
-  private var inlinePreedit = false
+  private(set) var session: RimeSessionId = 0
+  private(set) var schemaId: String = ""
+  private(set) var inlinePreedit = false
   private var inlineCandidate = false
   private var chordKeyCodes: [UInt32] = .init(repeating: 0, count: SquirrelInputController.keyRollOver)
   private var chordModifiers: [UInt32] = .init(repeating: 0, count: SquirrelInputController.keyRollOver)
@@ -27,6 +27,8 @@ final class SquirrelInputController: IMKInputController {
   private var chordTimer: Timer?
   private var chordDuration: TimeInterval = 0
   private var currentApp: String = ""
+
+  var gridState = SquirrelGridState()
 
   // swiftlint:disable:next cyclomatic_complexity
   override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
@@ -111,6 +113,10 @@ final class SquirrelInputController: IMKInputController {
                                                            caps: modifiers.contains(.capsLock))
         if rimeKeycode != 0 {
           let rimeModifiers = SquirrelKeycode.osxModifiersToRime(modifiers: modifiers)
+          if handleGridKey(rimeKeycode, eventModifiers: modifiers) {
+            handled = true
+            break
+          }
           handled = processKey(rimeKeycode, modifiers: rimeModifiers)
           rimeUpdate()
         }
@@ -225,11 +231,13 @@ final class SquirrelInputController: IMKInputController {
   }
 
   override func hidePalettes() {
+    gridState.endComposition()
     NSApp.squirrelAppDelegate.panel?.hide()
     super.hidePalettes()
   }
 
   override func commitComposition(_ sender: Any!) {
+    gridState.endComposition()
     self.client ?= sender as? IMKTextInput
     if session != 0 {
       if let input = rimeAPI.get_input(session) {
@@ -443,7 +451,10 @@ private extension SquirrelInputController {
       _ = rimeAPI.free_commit(&commitText)
     }
   }
+}
 
+// Also called from SquirrelInputController+Grid.swift.
+extension SquirrelInputController {
   // Preserve reserved comment marks when librime requests a UI-only refresh.
   func rimeUpdate(clearReservedComments: Bool = true) {
     if clearReservedComments {
@@ -457,6 +468,7 @@ private extension SquirrelInputController {
       if let schema_id = status.schema_id, schemaId == "" || schemaId != String(cString: schema_id) {
         schemaId = String(cString: schema_id)
         NSApp.squirrelAppDelegate.loadSettings(for: schemaId)
+        loadGridSchemaKeys()
         if let panel = NSApp.squirrelAppDelegate.panel {
           inlinePreedit = (panel.inlinePreedit && !rimeAPI.get_option(session, "no_inline")) || rimeAPI.get_option(session, "inline")
           inlineCandidate = panel.inlineCandidate && !rimeAPI.get_option(session, "no_inline")
@@ -475,48 +487,7 @@ private extension SquirrelInputController {
       let caretPos = String.Index(preedit.utf8.index(preedit.utf8.startIndex, offsetBy: Int(ctx.composition.cursor_pos)), within: preedit) ?? preedit.startIndex
 
       if inlineCandidate {
-        var candidatePreview = ctx.commit_text_preview.map { String(cString: $0) } ?? ""
-        let endOfCandidatePreview = candidatePreview.endIndex
-        if inlinePreedit {
-          // 左移光標後的情形：
-          // preedit:             ^已選某些字[xiang zuo yi dong]|guangbiao$
-          // commit_text_preview: ^已選某些字向左移動$
-          // candidate_preview:   ^已選某些字[向左移動]|guangbiao$
-          // 繼續翻頁至指定更短字詞的情形：
-          // preedit:             ^已選某些字[xiang zuo]yidong|guangbiao$
-          // commit_text_preview: ^已選某些字向左yidong$
-          // candidate_preview:   ^已選某些字[向左]yidong|guangbiao$
-          // 光標移至當前段落最左端的情形：
-          // preedit:             ^已選某些字|[xiang zuo yi dong guang biao]$
-          // commit_text_preview: ^已選某些字向左移動光標$
-          // candidate_preview:   ^已選某些字|[向左移動光標]$
-          // 討論：
-          // preedit 與 commit_text_preview 中“已選某些字”部分一致
-          // 因此，選中範圍即正在翻譯的碼段“向左移動”中，兩者的 start 值一致
-          // 光標位置的範圍是 start ..= endOfCandidatePreview
-          if caretPos >= end && caretPos < preedit.endIndex {
-            // 從 preedit 截取光標後未翻譯的編碼“guangbiao”
-            candidatePreview += preedit[caretPos...]
-          }
-        } else {
-          // 翻頁至指定更短字詞的情形：
-          // preedit:             ^已選某些字[xiang zuo]yidong|guangbiao$
-          // commit_text_preview: ^已選某些字向左yidongguangbiao$
-          // candidate_preview:   ^已選某些字[向左???]|$
-          // 光標移至當前段落最左端，繼續翻頁至指定更短字詞的情形：
-          // preedit:             ^已選某些字|[xiang zuo]yidongguangbiao$
-          // commit_text_preview: ^已選某些字向左yidongguangbiao$
-          // candidate_preview:   ^已選某些字|[向左]???$
-          // FIXME: add librime APIs to support preview candidate without remaining code.
-        }
-        // preedit can contain additional prompt text before start:
-        // ^(prompt)[selection]$
-        let start = min(start, candidatePreview.endIndex)
-        let caretPos = caretPos <= start ? caretPos : endOfCandidatePreview
-        show(preedit: candidatePreview,
-             selRange: NSRange(location: start.utf16Offset(in: candidatePreview),
-                               length: candidatePreview.utf16.distance(from: start, to: candidatePreview.endIndex)),
-             caretPos: caretPos.utf16Offset(in: candidatePreview))
+        showInlineCandidate(ctx: ctx, preedit: preedit, start: start, end: end, caretPos: caretPos)
       } else {
         if inlinePreedit {
           show(preedit: preedit, selRange: NSRange(location: start.utf16Offset(in: preedit), length: preedit.utf16.distance(from: start, to: end)), caretPos: caretPos.utf16Offset(in: preedit))
@@ -550,13 +521,89 @@ private extension SquirrelInputController {
       let lastPage = ctx.menu.is_last_page
 
       let selRange = NSRange(location: start.utf16Offset(in: preedit), length: preedit.utf16.distance(from: start, to: end))
-      showPanel(preedit: inlinePreedit ? "" : preedit, selRange: selRange, caretPos: caretPos.utf16Offset(in: preedit),
-                candidates: candidates, comments: comments, labels: labels, highlighted: Int(ctx.menu.highlighted_candidate_index),
-                page: page, lastPage: lastPage)
+      if let panel = NSApp.squirrelAppDelegate.panel, panel.isExpandableGridEnabled, numCandidates > 0 {
+        syncGridFromRimeContext(
+          panel: panel,
+          ctx: ctx,
+          preedit: preedit,
+          selRange: selRange,
+          caretPos: caretPos.utf16Offset(in: preedit),
+          candidates: candidates,
+          comments: comments,
+          labels: labels
+        )
+      } else {
+        gridState.endComposition()
+        showPanel(preedit: inlinePreedit ? "" : preedit, selRange: selRange, caretPos: caretPos.utf16Offset(in: preedit),
+                  candidates: candidates, comments: comments, labels: labels, highlighted: Int(ctx.menu.highlighted_candidate_index),
+                  page: page, lastPage: lastPage)
+      }
       _ = rimeAPI.free_context(&ctx)
     } else {
       hidePalettes()
     }
+  }
+
+  // Refreshes only the inline candidate preview, for when the grid moves librime's highlight
+  // without going through a full rimeUpdate().
+  func updateInlineCandidate() {
+    guard inlineCandidate else { return }
+    var ctx = RimeContext_stdbool.rimeStructInit()
+    guard rimeAPI.get_context(session, &ctx) else { return }
+    defer { _ = rimeAPI.free_context(&ctx) }
+    let preedit = ctx.composition.preedit.map({ String(cString: $0) }) ?? ""
+    let start = String.Index(preedit.utf8.index(preedit.utf8.startIndex, offsetBy: Int(ctx.composition.sel_start)), within: preedit) ?? preedit.startIndex
+    let end = String.Index(preedit.utf8.index(preedit.utf8.startIndex, offsetBy: Int(ctx.composition.sel_end)), within: preedit) ?? preedit.startIndex
+    let caretPos = String.Index(preedit.utf8.index(preedit.utf8.startIndex, offsetBy: Int(ctx.composition.cursor_pos)), within: preedit) ?? preedit.startIndex
+    showInlineCandidate(ctx: ctx, preedit: preedit, start: start, end: end, caretPos: caretPos)
+  }
+}
+
+private extension SquirrelInputController {
+  // Shows commit_text_preview as marked text; start, end and caretPos index into preedit.
+  func showInlineCandidate(ctx: RimeContext_stdbool, preedit: String, start: String.Index, end: String.Index, caretPos: String.Index) {
+    var candidatePreview = ctx.commit_text_preview.map { String(cString: $0) } ?? ""
+    let endOfCandidatePreview = candidatePreview.endIndex
+    if inlinePreedit {
+      // 左移光標後的情形：
+      // preedit:             ^已選某些字[xiang zuo yi dong]|guangbiao$
+      // commit_text_preview: ^已選某些字向左移動$
+      // candidate_preview:   ^已選某些字[向左移動]|guangbiao$
+      // 繼續翻頁至指定更短字詞的情形：
+      // preedit:             ^已選某些字[xiang zuo]yidong|guangbiao$
+      // commit_text_preview: ^已選某些字向左yidong$
+      // candidate_preview:   ^已選某些字[向左]yidong|guangbiao$
+      // 光標移至當前段落最左端的情形：
+      // preedit:             ^已選某些字|[xiang zuo yi dong guang biao]$
+      // commit_text_preview: ^已選某些字向左移動光標$
+      // candidate_preview:   ^已選某些字|[向左移動光標]$
+      // 討論：
+      // preedit 與 commit_text_preview 中“已選某些字”部分一致
+      // 因此，選中範圍即正在翻譯的碼段“向左移動”中，兩者的 start 值一致
+      // 光標位置的範圍是 start ..= endOfCandidatePreview
+      if caretPos >= end && caretPos < preedit.endIndex {
+        // 從 preedit 截取光標後未翻譯的編碼“guangbiao”
+        candidatePreview += preedit[caretPos...]
+      }
+    } else {
+      // 翻頁至指定更短字詞的情形：
+      // preedit:             ^已選某些字[xiang zuo]yidong|guangbiao$
+      // commit_text_preview: ^已選某些字向左yidongguangbiao$
+      // candidate_preview:   ^已選某些字[向左???]|$
+      // 光標移至當前段落最左端，繼續翻頁至指定更短字詞的情形：
+      // preedit:             ^已選某些字|[xiang zuo]yidongguangbiao$
+      // commit_text_preview: ^已選某些字向左yidongguangbiao$
+      // candidate_preview:   ^已選某些字|[向左]???$
+      // FIXME: add librime APIs to support preview candidate without remaining code.
+    }
+    // preedit can contain additional prompt text before start:
+    // ^(prompt)[selection]$
+    let start = min(start, candidatePreview.endIndex)
+    let caretPos = caretPos <= start ? caretPos : endOfCandidatePreview
+    show(preedit: candidatePreview,
+         selRange: NSRange(location: start.utf16Offset(in: candidatePreview),
+                           length: candidatePreview.utf16.distance(from: start, to: candidatePreview.endIndex)),
+         caretPos: caretPos.utf16Offset(in: candidatePreview))
   }
 
   func commit(string: String) {

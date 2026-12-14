@@ -82,6 +82,24 @@
 		7B5488C91D2DACDF0056A1BE /* symbols.yaml in Copy Shared Support Files */ = {isa = PBXBuildFile; fileRef = 7B54883B1D2DAAD10056A1BE /* symbols.yaml */; };
 		B3216E5C2BF438F800E292D2 /* rime.pdf in Resources */ = {isa = PBXBuildFile; fileRef = B3216E5B2BF438F800E292D2 /* rime.pdf */; };
 		B35D2FE82BF00839009D156B /* BridgingFunctions.swift in Sources */ = {isa = PBXBuildFile; fileRef = B35D2FE72BF00839009D156B /* BridgingFunctions.swift */; };
+		6C3514BA9FB11D2616E2F385 /* SquirrelHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB21EA6C9164A1DB33080BC1 /* SquirrelHelpers.swift */; };
+		9AC88DA378E02B663E8A2209 /* SquirrelConfigReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D58160FD9E5B5643315533F /* SquirrelConfigReading.swift */; };
+		B96D38CA081CFA276448B673 /* SquirrelGridModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F2E4994F428D0185CA34B6 /* SquirrelGridModels.swift */; };
+		C1D6B258A5D8A5B5D0DE6B59 /* SquirrelGridLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 773803785C472B13619DC9FB /* SquirrelGridLayoutEngine.swift */; };
+		FF6E5C60BF9A95F90519964F /* SquirrelGridState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 845087EDBE476FEC7853B995 /* SquirrelGridState.swift */; };
+		A15C9CFE68A457F29C7A6D3B /* SquirrelGridViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = F93AAE6FAC0D0192A3B38386 /* SquirrelGridViews.swift */; };
+		52514008DC96714E3AC622ED /* SquirrelPanel+Grid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1D947E99C4ABF71A0EE55565 /* SquirrelPanel+Grid.swift */; };
+		64EA4C630089A0D3E5BEDAA4 /* SquirrelInputController+Grid.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A34D979130A2BFB681F65D8 /* SquirrelInputController+Grid.swift */; };
+		2904FA78571F5CB101D75B0A /* SquirrelHelpers.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB21EA6C9164A1DB33080BC1 /* SquirrelHelpers.swift */; };
+		9A0745DE66183816FDB05BA1 /* SquirrelConfigReading.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D58160FD9E5B5643315533F /* SquirrelConfigReading.swift */; };
+		A311F8067E2EA8F5D24D58B7 /* SquirrelTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = B39771262BED9B250093A49B /* SquirrelTheme.swift */; };
+		F6D49F52F1E22E9D0E1D64CD /* ReservedProperty.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A001012F260100009D156B /* ReservedProperty.swift */; };
+		0A28FCA4041B0951BC436F10 /* SquirrelGridModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27F2E4994F428D0185CA34B6 /* SquirrelGridModels.swift */; };
+		27134BB9728C43A6FFB4134B /* SquirrelGridLayoutEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 773803785C472B13619DC9FB /* SquirrelGridLayoutEngine.swift */; };
+		CB191AE120C39BCDB3574E56 /* SquirrelGridState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 845087EDBE476FEC7853B995 /* SquirrelGridState.swift */; };
+		6A517FC96A475859E57602E9 /* SquirrelGridLayoutEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 190D44F618AB865C68535A28 /* SquirrelGridLayoutEngineTests.swift */; };
+		6B10563747FA5A19B001138E /* SquirrelGridStateTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD7DA77B65D3A21EA0C96500 /* SquirrelGridStateTests.swift */; };
+		34ABDC50E43E2112998969E1 /* SquirrelConfigAndThemeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 657D56686A859BC2AD2AA852 /* SquirrelConfigAndThemeTests.swift */; };
 		B3A001022F260100009D156B /* ReservedProperty.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3A001012F260100009D156B /* ReservedProperty.swift */; };
 		B38E9B912BE9AE1E0036ABEF /* SquirrelApplicationDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = B38E9B902BE9AE1E0036ABEF /* SquirrelApplicationDelegate.swift */; };
 		B38E9B952BEAFEFD0036ABEF /* SquirrelInputController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B38E9B942BEAFEFD0036ABEF /* SquirrelInputController.swift */; };
@@ -300,6 +318,18 @@
 		B3216E5B2BF438F800E292D2 /* rime.pdf */ = {isa = PBXFileReference; lastKnownFileType = image.pdf; name = rime.pdf; path = resources/rime.pdf; sourceTree = "<group>"; };
 		B32B80772BE7FAA200FCF3BC /* Squirrel.entitlements */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.entitlements; name = Squirrel.entitlements; path = resources/Squirrel.entitlements; sourceTree = "<group>"; };
 		B35D2FE72BF00839009D156B /* BridgingFunctions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = BridgingFunctions.swift; path = sources/BridgingFunctions.swift; sourceTree = "<group>"; };
+		CB21EA6C9164A1DB33080BC1 /* SquirrelHelpers.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelHelpers.swift; path = sources/SquirrelHelpers.swift; sourceTree = "<group>"; };
+		3D58160FD9E5B5643315533F /* SquirrelConfigReading.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelConfigReading.swift; path = sources/SquirrelConfigReading.swift; sourceTree = "<group>"; };
+		27F2E4994F428D0185CA34B6 /* SquirrelGridModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelGridModels.swift; path = sources/SquirrelGridModels.swift; sourceTree = "<group>"; };
+		773803785C472B13619DC9FB /* SquirrelGridLayoutEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelGridLayoutEngine.swift; path = sources/SquirrelGridLayoutEngine.swift; sourceTree = "<group>"; };
+		845087EDBE476FEC7853B995 /* SquirrelGridState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelGridState.swift; path = sources/SquirrelGridState.swift; sourceTree = "<group>"; };
+		F93AAE6FAC0D0192A3B38386 /* SquirrelGridViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelGridViews.swift; path = sources/SquirrelGridViews.swift; sourceTree = "<group>"; };
+		1D947E99C4ABF71A0EE55565 /* SquirrelPanel+Grid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SquirrelPanel+Grid.swift"; path = "sources/SquirrelPanel+Grid.swift"; sourceTree = "<group>"; };
+		6A34D979130A2BFB681F65D8 /* SquirrelInputController+Grid.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = "SquirrelInputController+Grid.swift"; path = "sources/SquirrelInputController+Grid.swift"; sourceTree = "<group>"; };
+		190D44F618AB865C68535A28 /* SquirrelGridLayoutEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelGridLayoutEngineTests.swift; path = tests/SquirrelGridLayoutEngineTests.swift; sourceTree = "<group>"; };
+		BD7DA77B65D3A21EA0C96500 /* SquirrelGridStateTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelGridStateTests.swift; path = tests/SquirrelGridStateTests.swift; sourceTree = "<group>"; };
+		657D56686A859BC2AD2AA852 /* SquirrelConfigAndThemeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelConfigAndThemeTests.swift; path = tests/SquirrelConfigAndThemeTests.swift; sourceTree = "<group>"; };
+		899839ABD6E130A4B91BFC53 /* SquirrelTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SquirrelTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		B3A001012F260100009D156B /* ReservedProperty.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = ReservedProperty.swift; path = sources/ReservedProperty.swift; sourceTree = "<group>"; };
 		B38E9B8F2BE9AE1E0036ABEF /* Squirrel-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; name = "Squirrel-Bridging-Header.h"; path = "sources/Squirrel-Bridging-Header.h"; sourceTree = "<group>"; };
 		B38E9B902BE9AE1E0036ABEF /* SquirrelApplicationDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; name = SquirrelApplicationDelegate.swift; path = sources/SquirrelApplicationDelegate.swift; sourceTree = "<group>"; };
@@ -331,6 +361,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		539F1F8FA70DC9E380EF8C55 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -347,6 +384,14 @@
 				B39771282BEDAF4A0093A49B /* SquirrelView.swift */,
 				B39771242BED899F0093A49B /* SquirrelConfig.swift */,
 				B35D2FE72BF00839009D156B /* BridgingFunctions.swift */,
+				CB21EA6C9164A1DB33080BC1 /* SquirrelHelpers.swift */,
+				3D58160FD9E5B5643315533F /* SquirrelConfigReading.swift */,
+				27F2E4994F428D0185CA34B6 /* SquirrelGridModels.swift */,
+				773803785C472B13619DC9FB /* SquirrelGridLayoutEngine.swift */,
+				845087EDBE476FEC7853B995 /* SquirrelGridState.swift */,
+				F93AAE6FAC0D0192A3B38386 /* SquirrelGridViews.swift */,
+				1D947E99C4ABF71A0EE55565 /* SquirrelPanel+Grid.swift */,
+				6A34D979130A2BFB681F65D8 /* SquirrelInputController+Grid.swift */,
 				B3A001012F260100009D156B /* ReservedProperty.swift */,
 				B38E9B8F2BE9AE1E0036ABEF /* Squirrel-Bridging-Header.h */,
 			);
@@ -378,8 +423,19 @@
 			isa = PBXGroup;
 			children = (
 				44F1EB381431F8270015FD04 /* Squirrel.app */,
+				899839ABD6E130A4B91BFC53 /* SquirrelTests.xctest */,
 			);
 			name = Products;
+			sourceTree = "<group>";
+		};
+		0444DE47D70DBC1787A6CB23 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				190D44F618AB865C68535A28 /* SquirrelGridLayoutEngineTests.swift */,
+				BD7DA77B65D3A21EA0C96500 /* SquirrelGridStateTests.swift */,
+				657D56686A859BC2AD2AA852 /* SquirrelConfigAndThemeTests.swift */,
+			);
+			name = Tests;
 			sourceTree = "<group>";
 		};
 		29B97314FDCFA39411CA2CEA /* Squirrel */ = {
@@ -391,6 +447,7 @@
 				442C648F1F7A40180027EFBE /* bin */,
 				44DA7A4214DD598900C1ED3B /* SharedSupport */,
 				080E96DDFE201D6D7F000001 /* Sources */,
+				0444DE47D70DBC1787A6CB23 /* Tests */,
 				29B97317FDCFA39411CA2CEA /* Resources */,
 				29B97323FDCFA39411CA2CEA /* Frameworks */,
 				19C28FACFE9D520D11CA2CBB /* Products */,
@@ -550,6 +607,25 @@
 			productReference = 44F1EB381431F8270015FD04 /* Squirrel.app */;
 			productType = "com.apple.product-type.application";
 		};
+		487431F5194334BE533BC5DE /* SquirrelTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 134DCE543DD69231B9DD3813 /* Build configuration list for PBXNativeTarget "SquirrelTests" */;
+			buildPhases = (
+				8C0BCFD27ABF51893E1E2411 /* Sources */,
+				539F1F8FA70DC9E380EF8C55 /* Frameworks */,
+				07C2D48B9081E1DC27CE1D15 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SquirrelTests;
+			packageProductDependencies = (
+			);
+			productName = SquirrelTests;
+			productReference = 899839ABD6E130A4B91BFC53 /* SquirrelTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -581,6 +657,7 @@
 			projectRoot = "";
 			targets = (
 				8D1107260486CEB800E47090 /* Squirrel */,
+				487431F5194334BE533BC5DE /* SquirrelTests */,
 			);
 		};
 /* End PBXProject section */
@@ -597,6 +674,13 @@
 				B39771332BEEE4540093A49B /* Localizable.xcstrings in Resources */,
 				44986A96184B421700B3278D /* README.md in Resources */,
 				B3216E5C2BF438F800E292D2 /* rime.pdf in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		07C2D48B9081E1DC27CE1D15 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -617,7 +701,32 @@
 				B38E9B912BE9AE1E0036ABEF /* SquirrelApplicationDelegate.swift in Sources */,
 				B39771272BED9B250093A49B /* SquirrelTheme.swift in Sources */,
 				B35D2FE82BF00839009D156B /* BridgingFunctions.swift in Sources */,
+				6C3514BA9FB11D2616E2F385 /* SquirrelHelpers.swift in Sources */,
+				9AC88DA378E02B663E8A2209 /* SquirrelConfigReading.swift in Sources */,
+				B96D38CA081CFA276448B673 /* SquirrelGridModels.swift in Sources */,
+				C1D6B258A5D8A5B5D0DE6B59 /* SquirrelGridLayoutEngine.swift in Sources */,
+				FF6E5C60BF9A95F90519964F /* SquirrelGridState.swift in Sources */,
+				A15C9CFE68A457F29C7A6D3B /* SquirrelGridViews.swift in Sources */,
+				52514008DC96714E3AC622ED /* SquirrelPanel+Grid.swift in Sources */,
+				64EA4C630089A0D3E5BEDAA4 /* SquirrelInputController+Grid.swift in Sources */,
 				B3A001022F260100009D156B /* ReservedProperty.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		8C0BCFD27ABF51893E1E2411 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				2904FA78571F5CB101D75B0A /* SquirrelHelpers.swift in Sources */,
+				9A0745DE66183816FDB05BA1 /* SquirrelConfigReading.swift in Sources */,
+				A311F8067E2EA8F5D24D58B7 /* SquirrelTheme.swift in Sources */,
+				F6D49F52F1E22E9D0E1D64CD /* ReservedProperty.swift in Sources */,
+				0A28FCA4041B0951BC436F10 /* SquirrelGridModels.swift in Sources */,
+				27134BB9728C43A6FFB4134B /* SquirrelGridLayoutEngine.swift in Sources */,
+				CB191AE120C39BCDB3574E56 /* SquirrelGridState.swift in Sources */,
+				6A517FC96A475859E57602E9 /* SquirrelGridLayoutEngineTests.swift in Sources */,
+				6B10563747FA5A19B001138E /* SquirrelGridStateTests.swift in Sources */,
+				34ABDC50E43E2112998969E1 /* SquirrelConfigAndThemeTests.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -851,6 +960,39 @@
 			};
 			name = Release;
 		};
+		29F6CE830CD5A45040CEE3C4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1.1.2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = im.rime.inputmethod.SquirrelTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_STRICT_CONCURRENCY = targeted;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+		7B2174718CB8B892D66C4598 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				COMBINE_HIDPI_IMAGES = YES;
+				CURRENT_PROJECT_VERSION = 1.1.2;
+				GENERATE_INFOPLIST_FILE = YES;
+				MACOSX_DEPLOYMENT_TARGET = 13.0;
+				PRODUCT_BUNDLE_IDENTIFIER = im.rime.inputmethod.SquirrelTests;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = macosx;
+				SWIFT_STRICT_CONCURRENCY = targeted;
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -862,6 +1004,15 @@
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;
+		};
+		134DCE543DD69231B9DD3813 /* Build configuration list for PBXNativeTarget "SquirrelTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				29F6CE830CD5A45040CEE3C4 /* Debug */,
+				7B2174718CB8B892D66C4598 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
 		};
 		C01FCF4E08A954540054247B /* Build configuration list for PBXProject "Squirrel" */ = {
 			isa = XCConfigurationList;
