@@ -6,6 +6,7 @@
 //
 
 import AppKit
+import CoreText
 
 private class SquirrelLayoutDelegate: NSObject, NSTextLayoutManagerDelegate {
   func textLayoutManager(_ textLayoutManager: NSTextLayoutManager, shouldBreakLineBefore location: any NSTextLocation, hyphenating: Bool) -> Bool {
@@ -23,6 +24,12 @@ extension NSAttributedString.Key {
 }
 
 final class SquirrelView: NSView {
+  private struct Capsule {
+    let rect: NSRect
+    let highlight: NSRect?
+    var radius: CGFloat { min(rect.width, rect.height) / 2 }
+  }
+
   let textView: NSTextView
 
   private let squirrelLayoutDelegate: SquirrelLayoutDelegate
@@ -33,7 +40,9 @@ final class SquirrelView: NSView {
   var canPageDown: Bool = false
   var highlightedPreeditRange: NSRange = .empty
   var separatorWidth: CGFloat = 0
-  var shape = CAShapeLayer()
+  let backgroundMask = CAShapeLayer()
+  private var capsule: Capsule?
+  private var panelPath: CGPath?
   private var downPath: CGPath?
   private var upPath: CGPath?
 
@@ -73,6 +82,24 @@ final class SquirrelView: NSView {
   }
   var isDark: Bool {
     NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+  }
+
+  private var backgroundRect: NSRect {
+    NSRect(origin: bounds.origin, size: NSSize(width: max(0, bounds.width - currentTheme.pagingOffset), height: bounds.height))
+  }
+
+  func layoutBackground(in frame: NSRect, isStatus: Bool) -> (frame: NSRect, radius: CGFloat) {
+    let theme = currentTheme
+    let rect = backgroundRect
+    capsule = isStatus && theme.usesLiquidGlass ? Capsule(rect: rect, highlight: nil) : makeCandidateCapsule(in: rect)
+    if let capsule {
+      var capsuleFrame = frame
+      capsuleFrame.origin.x += capsule.rect.minX - bounds.minX
+      capsuleFrame.size.width = capsule.rect.width
+      return (capsuleFrame, capsule.radius)
+    }
+    let radius = min(max(0, theme.cornerRadius), min(frame.width, frame.height) / 2)
+    return (frame, radius)
   }
 
   func convert(range: NSRange) -> NSTextRange? {
@@ -128,16 +155,14 @@ final class SquirrelView: NSView {
 
   // swiftlint:disable:next cyclomatic_complexity
   override func draw(_ dirtyRect: NSRect) {
-    var backgroundPath: CGPath?
     var preeditPath: CGPath?
     var candidatePaths: CGMutablePath?
-    var highlightedPath: CGMutablePath?
+    var highlightedPath: CGPath?
     var highlightedPreeditPath: CGMutablePath?
     let theme = currentTheme
 
-    var containingRect = self.bounds
-    containingRect.size.width -= theme.pagingOffset
-    let backgroundRect = containingRect
+    let backgroundRect = self.backgroundRect
+    var containingRect = backgroundRect
 
     var preeditRect = NSRect.zero
     if preeditRange.length > 0, let preeditTextRange = convert(range: preeditRange) {
@@ -160,7 +185,12 @@ final class SquirrelView: NSView {
       let candidate = candidateRanges[i]
       if i == hilightedIndex {
         if candidate.length > 0 && theme.highlightedBackColor != nil {
-          highlightedPath = drawPath(highlightedRange: candidate, backgroundRect: backgroundRect, preeditRect: preeditRect, containingRect: containingRect, extraExpansion: 0)?.mutableCopy()
+          if let highlight = capsule?.highlight {
+            let radius = min(highlight.width, highlight.height) / 2
+            highlightedPath = CGPath(roundedRect: highlight, cornerWidth: radius, cornerHeight: radius, transform: nil)
+          } else {
+            highlightedPath = drawPath(highlightedRange: candidate, backgroundRect: backgroundRect, preeditRect: preeditRect, containingRect: containingRect, extraExpansion: 0)
+          }
         }
       } else {
         if candidate.length > 0 && theme.candidateBackColor != nil {
@@ -209,24 +239,31 @@ final class SquirrelView: NSView {
       }
     }
 
-    NSBezierPath.defaultLineWidth = 0
-    backgroundPath = drawSmoothLines(rectVertex(of: backgroundRect), straightCorner: Set(), alpha: 0.3 * theme.cornerRadius, beta: 1.4 * theme.cornerRadius)
+    let backgroundPath: CGPath
+    if let capsule {
+      backgroundPath = CGPath(roundedRect: capsule.rect, cornerWidth: capsule.radius, cornerHeight: capsule.radius, transform: nil)
+    } else {
+      backgroundPath = drawSmoothLines(rectVertex(of: backgroundRect), straightCorner: [],
+                                       alpha: 0.3 * theme.cornerRadius, beta: 1.4 * theme.cornerRadius)
+        ?? CGPath(rect: backgroundRect, transform: nil)
+    }
 
     self.layer?.sublayers = nil
-    let backPath = backgroundPath?.mutableCopy()
+    let backPath = CGMutablePath()
+    backPath.addPath(backgroundPath)
     if let path = preeditPath {
-      backPath?.addPath(path)
+      backPath.addPath(path)
     }
     if theme.mutualExclusive {
       if let path = highlightedPath {
-        backPath?.addPath(path)
+        backPath.addPath(path)
       }
       if let path = candidatePaths {
-        backPath?.addPath(path)
+        backPath.addPath(path)
       }
     }
     let panelLayer = shapeFromPath(path: backPath)
-    panelLayer.fillColor = theme.backgroundColor.cgColor
+    panelLayer.fillColor = theme.native && theme.usesLiquidGlass ? nil : theme.backgroundColor.cgColor
     let panelLayerMask = shapeFromPath(path: backgroundPath)
     panelLayer.mask = panelLayerMask
     self.layer?.addSublayer(panelLayer)
@@ -234,7 +271,7 @@ final class SquirrelView: NSView {
     if let color = theme.preeditBackgroundColor, let path = preeditPath {
       let layer = shapeFromPath(path: path)
       layer.fillColor = color.cgColor
-      let maskPath = backgroundPath?.mutableCopy()
+      let maskPath = backgroundPath.mutableCopy()
       if theme.mutualExclusive, let hilitedPath = highlightedPreeditPath {
         maskPath?.addPath(hilitedPath)
       }
@@ -269,7 +306,7 @@ final class SquirrelView: NSView {
         shadowLayer.shadowPath = highlightedPath
         shadowLayer.shadowRadius = theme.shadowSize
         shadowLayer.shadowOpacity = 0.2
-        let outerPath = backgroundPath?.mutableCopy()
+        let outerPath = backgroundPath.mutableCopy()
         outerPath?.addPath(path)
         let shadowLayerMask = shapeFromPath(path: outerPath)
         shadowLayer.mask = shadowLayerMask
@@ -279,25 +316,24 @@ final class SquirrelView: NSView {
       }
       panelLayer.addSublayer(layer)
     }
-    panelLayer.setAffineTransform(CGAffineTransform(translationX: theme.pagingOffset, y: 0))
-    let panelPath = CGMutablePath()
-    panelPath.addPath(backgroundPath!, transform: panelLayer.affineTransform().scaledBy(x: 1, y: -1).translatedBy(x: 0, y: -self.bounds.height))
+    var translation = CGAffineTransform(translationX: theme.pagingOffset, y: 0)
+    panelLayer.setAffineTransform(translation)
+    panelPath = backgroundPath.copy(using: &translation)
 
     let (pagingLayer, downPath, upPath) = pagingLayer(theme: theme, preeditRect: preeditRect)
     if let sublayers = pagingLayer.sublayers, !sublayers.isEmpty {
       self.layer?.addSublayer(pagingLayer)
     }
-    self.downPath = downPath?.copy()
-    self.upPath = upPath?.copy()
-    let flipTransform = CGAffineTransform(scaleX: 1, y: -1).translatedBy(x: 0, y: -self.bounds.height)
-    if let downPath {
-      panelPath.addPath(downPath, transform: flipTransform)
+    self.downPath = downPath
+    self.upPath = upPath
+    if theme.translucency && !theme.usesLiquidGlass, let panelPath {
+      let maskPath = CGMutablePath()
+      let flip = CGAffineTransform(translationX: 0, y: bounds.height).scaledBy(x: 1, y: -1)
+      maskPath.addPath(panelPath, transform: flip)
+      if let downPath { maskPath.addPath(downPath, transform: flip) }
+      if let upPath { maskPath.addPath(upPath, transform: flip) }
+      backgroundMask.path = maskPath
     }
-    if let upPath {
-      panelPath.addPath(upPath, transform: flipTransform)
-    }
-
-    shape.path = panelPath
   }
 
   func click(at clickPoint: NSPoint) -> (Int?, Int?, Bool?) {
@@ -310,7 +346,7 @@ final class SquirrelView: NSView {
     if let upPath = self.upPath, upPath.contains(clickPoint) {
       return (nil, nil, true)
     }
-    if let path = shape.path, path.contains(clickPoint) {
+    if let panelPath, panelPath.contains(clickPoint) {
       var point = NSPoint(x: clickPoint.x - textView.textContainerInset.width - currentTheme.pagingOffset,
                           y: clickPoint.y - textView.textContainerInset.height)
       let fragment = textLayoutManager.textLayoutFragment(for: point)
@@ -342,6 +378,55 @@ final class SquirrelView: NSView {
 }
 
 private extension SquirrelView {
+  private func makeCandidateCapsule(in backgroundRect: NSRect) -> Capsule? {
+    let theme = currentTheme
+    guard theme.candidateCapsule, theme.linear, !theme.vertical, theme.inlinePreedit, !theme.showPaging,
+          preeditRange.length == 0, candidateRanges.indices.contains(hilightedIndex),
+          let firstRange = candidateRanges.first, let lastRange = candidateRanges.last,
+          let row = convert(range: NSUnionRange(firstRange, lastRange)),
+          let text = textContentStorage.attributedString else { return nil }
+
+    var segments = 0
+    textLayoutManager.enumerateTextSegments(in: row, type: .selection, options: [.rangeNotRequired]) { _, _, _, _ in
+      segments += 1
+      return segments < 2
+    }
+    guard segments == 1, let first = candidateInk(firstRange, in: text),
+          let last = firstRange == lastRange ? first : candidateInk(lastRange, in: text) else { return nil }
+    let selectedRange = candidateRanges[hilightedIndex]
+    let selectedInk = switch selectedRange {
+    case firstRange: first
+    case lastRange: last
+    default: candidateInk(selectedRange, in: text)
+    }
+    guard let selected = selectedInk else { return nil }
+
+    // Maintain the outer text padding independently of the highlight inset.
+    let outerPadding = max(3, min(12, first.lowerBound - backgroundRect.minX, backgroundRect.maxX - last.upperBound))
+    let left = max(backgroundRect.minX, first.lowerBound - outerPadding)
+    let right = min(backgroundRect.maxX, last.upperBound + outerPadding)
+    let inset: CGFloat = 2
+    guard right - left > inset * 2, backgroundRect.height > inset * 2 else { return nil }
+
+    let rect = NSRect(x: left, y: backgroundRect.minY, width: right - left, height: backgroundRect.height)
+    let inner = rect.insetBy(dx: inset, dy: inset)
+    let highlightPadding = outerPadding - inset
+    let highlightLeft = max(inner.minX, selected.lowerBound - highlightPadding)
+    let highlightRight = min(inner.maxX, selected.upperBound + highlightPadding)
+    guard highlightRight > highlightLeft else { return nil }
+    let highlight = NSRect(x: highlightLeft, y: inner.minY, width: highlightRight - highlightLeft, height: inner.height)
+    return Capsule(rect: rect, highlight: highlight)
+  }
+
+  func candidateInk(_ range: NSRange, in text: NSAttributedString) -> ClosedRange<CGFloat>? {
+    guard let textRange = convert(range: range), NSMaxRange(range) <= text.length else { return nil }
+    let line = CTLineCreateWithAttributedString(text.attributedSubstring(from: range))
+    let glyphs = CTLineGetBoundsWithOptions(line, .useGlyphPathBounds)
+    let origin = contentRect(range: textRange).minX + currentTheme.edgeInset.width
+    guard glyphs.width > 0, origin.isFinite else { return nil }
+    return (origin + glyphs.minX)...(origin + glyphs.maxX)
+  }
+
   // Soften corner radius when adjacent points are very close.
   func sign(_ number: NSPoint) -> NSPoint {
     if number.length >= 2 {
@@ -737,18 +822,19 @@ private extension SquirrelView {
     }
     var downPath: CGPath?
     var upPath: CGPath?
+    let fillColor = theme.pagingColor.cgColor
     if canPageDown {
       var downTransform = CGAffineTransform(translationX: 0.5 * theme.pagingOffset, y: 2 * height / 3 + preeditHeight)
-      let downLayer = shapeFromPath(path: trianglePath.copy(using: &downTransform))
-      downLayer.fillColor = theme.backgroundColor.cgColor
       downPath = trianglePath.copy(using: &downTransform)
+      let downLayer = shapeFromPath(path: downPath)
+      downLayer.fillColor = fillColor
       layer.addSublayer(downLayer)
     }
     if canPageUp {
       var upTransform = CGAffineTransform(rotationAngle: .pi).translatedBy(x: -0.5 * theme.pagingOffset, y: -height / 3 - preeditHeight)
-      let upLayer = shapeFromPath(path: trianglePath.copy(using: &upTransform))
-      upLayer.fillColor = theme.backgroundColor.cgColor
       upPath = trianglePath.copy(using: &upTransform)
+      let upLayer = shapeFromPath(path: upPath)
+      upLayer.fillColor = fillColor
       layer.addSublayer(upLayer)
     }
     return (layer, downPath, upPath)
