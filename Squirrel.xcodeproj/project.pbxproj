@@ -49,9 +49,13 @@
 		77AA68172588916F00A592E2 /* HKVariantsRevPhrases.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67E92588916300A592E2 /* HKVariantsRevPhrases.ocd2 */; };
 		77AA68182588916F00A592E2 /* jp2t.json in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67EE2588916300A592E2 /* jp2t.json */; };
 		77AA68192588916F00A592E2 /* JPShinjitaiCharacters.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67E52588916300A592E2 /* JPShinjitaiCharacters.ocd2 */; };
+		4CEA94C6B8AEC5046538B683 /* CJK_Compatibility_Ideographs.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 3D9B63A3D3DF1BCCCAB85A04 /* CJK_Compatibility_Ideographs.ocd2 */; };
+		6CDA53648700D9667DF08E93 /* HKVariantsPhrases.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 4C36A4BC631553815ACF9DD0 /* HKVariantsPhrases.ocd2 */; };
+		37EBEF98235A61E8EBEB17BD /* JPShinjitaiCharactersRev.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 845E8860EC36DFFCF7B78D09 /* JPShinjitaiCharactersRev.ocd2 */; };
+		FE60FA479201E25E17E4DCC2 /* STPhrases_GeneratedFromRegionalPhrases.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 7B91EDE05999DA5CF4E11BDB /* STPhrases_GeneratedFromRegionalPhrases.ocd2 */; };
+		A0DF6337B8F403DE825EA9D2 /* TSCharactersExt.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 1D7303F0CD672D89D28566E4 /* TSCharactersExt.ocd2 */; };
+		7126CF57C2B619F076DB0533 /* TWVariantsPhrases.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = C759CEB0D6126BC71E755BD5 /* TWVariantsPhrases.ocd2 */; };
 		77AA681A2588916F00A592E2 /* JPShinjitaiPhrases.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67E12588916300A592E2 /* JPShinjitaiPhrases.ocd2 */; };
-		77AA681B2588916F00A592E2 /* JPVariants.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67E62588916300A592E2 /* JPVariants.ocd2 */; };
-		77AA681C2588916F00A592E2 /* JPVariantsRev.ocd2 in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67E42588916300A592E2 /* JPVariantsRev.ocd2 */; };
 		77AA681D2588916F00A592E2 /* s2hk.json in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67F02588916300A592E2 /* s2hk.json */; };
 		77AA681E2588916F00A592E2 /* s2t.json in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67ED2588916300A592E2 /* s2t.json */; };
 		77AA681F2588916F00A592E2 /* s2tw.json in Copy opencc Files */ = {isa = PBXBuildFile; fileRef = 77AA67F52588916400A592E2 /* s2tw.json */; };
@@ -126,9 +130,13 @@
 				77AA68172588916F00A592E2 /* HKVariantsRevPhrases.ocd2 in Copy opencc Files */,
 				77AA68182588916F00A592E2 /* jp2t.json in Copy opencc Files */,
 				77AA68192588916F00A592E2 /* JPShinjitaiCharacters.ocd2 in Copy opencc Files */,
+				4CEA94C6B8AEC5046538B683 /* CJK_Compatibility_Ideographs.ocd2 in Copy opencc Files */,
+				6CDA53648700D9667DF08E93 /* HKVariantsPhrases.ocd2 in Copy opencc Files */,
+				37EBEF98235A61E8EBEB17BD /* JPShinjitaiCharactersRev.ocd2 in Copy opencc Files */,
+				FE60FA479201E25E17E4DCC2 /* STPhrases_GeneratedFromRegionalPhrases.ocd2 in Copy opencc Files */,
+				A0DF6337B8F403DE825EA9D2 /* TSCharactersExt.ocd2 in Copy opencc Files */,
+				7126CF57C2B619F076DB0533 /* TWVariantsPhrases.ocd2 in Copy opencc Files */,
 				77AA681A2588916F00A592E2 /* JPShinjitaiPhrases.ocd2 in Copy opencc Files */,
-				77AA681B2588916F00A592E2 /* JPVariants.ocd2 in Copy opencc Files */,
-				77AA681C2588916F00A592E2 /* JPVariantsRev.ocd2 in Copy opencc Files */,
 				77AA681D2588916F00A592E2 /* s2hk.json in Copy opencc Files */,
 				77AA681E2588916F00A592E2 /* s2t.json in Copy opencc Files */,
 				77AA681F2588916F00A592E2 /* s2tw.json in Copy opencc Files */,
@@ -266,9 +274,13 @@
 		77AA67E12588916300A592E2 /* JPShinjitaiPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPShinjitaiPhrases.ocd2; sourceTree = "<group>"; };
 		77AA67E22588916300A592E2 /* hk2s.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = hk2s.json; sourceTree = "<group>"; };
 		77AA67E32588916300A592E2 /* TSCharacters.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TSCharacters.ocd2; sourceTree = "<group>"; };
-		77AA67E42588916300A592E2 /* JPVariantsRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPVariantsRev.ocd2; sourceTree = "<group>"; };
 		77AA67E52588916300A592E2 /* JPShinjitaiCharacters.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPShinjitaiCharacters.ocd2; sourceTree = "<group>"; };
-		77AA67E62588916300A592E2 /* JPVariants.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPVariants.ocd2; sourceTree = "<group>"; };
+		3D9B63A3D3DF1BCCCAB85A04 /* CJK_Compatibility_Ideographs.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = CJK_Compatibility_Ideographs.ocd2; sourceTree = "<group>"; };
+		4C36A4BC631553815ACF9DD0 /* HKVariantsPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariantsPhrases.ocd2; sourceTree = "<group>"; };
+		845E8860EC36DFFCF7B78D09 /* JPShinjitaiCharactersRev.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = JPShinjitaiCharactersRev.ocd2; sourceTree = "<group>"; };
+		7B91EDE05999DA5CF4E11BDB /* STPhrases_GeneratedFromRegionalPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = STPhrases_GeneratedFromRegionalPhrases.ocd2; sourceTree = "<group>"; };
+		1D7303F0CD672D89D28566E4 /* TSCharactersExt.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TSCharactersExt.ocd2; sourceTree = "<group>"; };
+		C759CEB0D6126BC71E755BD5 /* TWVariantsPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWVariantsPhrases.ocd2; sourceTree = "<group>"; };
 		77AA67E72588916300A592E2 /* TWPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = TWPhrases.ocd2; sourceTree = "<group>"; };
 		77AA67E82588916300A592E2 /* t2hk.json */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.json; path = t2hk.json; sourceTree = "<group>"; };
 		77AA67E92588916300A592E2 /* HKVariantsRevPhrases.ocd2 */ = {isa = PBXFileReference; lastKnownFileType = file; path = HKVariantsRevPhrases.ocd2; sourceTree = "<group>"; };
@@ -436,9 +448,13 @@
 				77AA67E92588916300A592E2 /* HKVariantsRevPhrases.ocd2 */,
 				77AA67EE2588916300A592E2 /* jp2t.json */,
 				77AA67E52588916300A592E2 /* JPShinjitaiCharacters.ocd2 */,
+				3D9B63A3D3DF1BCCCAB85A04 /* CJK_Compatibility_Ideographs.ocd2 */,
+				4C36A4BC631553815ACF9DD0 /* HKVariantsPhrases.ocd2 */,
+				845E8860EC36DFFCF7B78D09 /* JPShinjitaiCharactersRev.ocd2 */,
+				7B91EDE05999DA5CF4E11BDB /* STPhrases_GeneratedFromRegionalPhrases.ocd2 */,
+				1D7303F0CD672D89D28566E4 /* TSCharactersExt.ocd2 */,
+				C759CEB0D6126BC71E755BD5 /* TWVariantsPhrases.ocd2 */,
 				77AA67E12588916300A592E2 /* JPShinjitaiPhrases.ocd2 */,
-				77AA67E62588916300A592E2 /* JPVariants.ocd2 */,
-				77AA67E42588916300A592E2 /* JPVariantsRev.ocd2 */,
 				77AA67F02588916300A592E2 /* s2hk.json */,
 				77AA67ED2588916300A592E2 /* s2t.json */,
 				77AA67F52588916400A592E2 /* s2tw.json */,
