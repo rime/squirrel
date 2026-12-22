@@ -27,6 +27,7 @@ final class SquirrelInputController: IMKInputController {
   private var chordTimer: Timer?
   private var chordDuration: TimeInterval = 0
   private var currentApp: String = ""
+  private var inputPositionTracker = SquirrelInputPositionTracker()
 
   // swiftlint:disable:next cyclomatic_complexity
   override func handle(_ event: NSEvent!, client sender: Any!) -> Bool {
@@ -225,11 +226,13 @@ final class SquirrelInputController: IMKInputController {
   }
 
   override func hidePalettes() {
+    inputPositionTracker.reset()
     NSApp.squirrelAppDelegate.panel?.hide()
     super.hidePalettes()
   }
 
   override func commitComposition(_ sender: Any!) {
+    inputPositionTracker.reset()
     self.client ?= sender as? IMKTextInput
     if session != 0 {
       if let input = rimeAPI.get_input(session) {
@@ -605,11 +608,28 @@ private extension SquirrelInputController {
     client.setMarkedText(attrString, selectionRange: NSRange(location: caretPos, length: 0), replacementRange: .empty)
   }
 
+  // Where the panel should appear, following the host window if it was dragged mid-composition.
+  func currentInputPosition(for client: IMKTextInput, hasActiveComposition: Bool) -> NSRect {
+    var rawAttr0 = NSRect()
+    client.attributes(forCharacterIndex: 0, lineHeightRectangle: &rawAttr0)
+    let bundleID = client.bundleIdentifier() ?? ""
+    return inputPositionTracker.resolve(
+      rawAttr0: rawAttr0,
+      bundleID: bundleID,
+      hasActiveComposition: hasActiveComposition,
+      findWindowAtAttr0: {
+        SquirrelInputPositionTracker.findHostWindow(containingAppKitRect: rawAttr0, bundleID: bundleID)
+      },
+      lookupWindowTopLeft: { windowID in
+        SquirrelInputPositionTracker.windowQuartzTopLeft(windowID: windowID)
+      }
+    )
+  }
+
   // swiftlint:disable:next function_parameter_count
   func showPanel(preedit: String, selRange: NSRange, caretPos: Int, candidates: [String], comments: [String], labels: [String], highlighted: Int, page: Int, lastPage: Bool) {
     guard let client = client else { return }
-    var inputPos = NSRect()
-    client.attributes(forCharacterIndex: 0, lineHeightRectangle: &inputPos)
+    let inputPos = currentInputPosition(for: client, hasActiveComposition: !preedit.isEmpty || !candidates.isEmpty)
     if let panel = NSApp.squirrelAppDelegate.panel {
       panel.position = inputPos
       panel.inputController = self
