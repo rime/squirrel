@@ -27,16 +27,21 @@ final class SquirrelInstaller {
   }()
 
   func enabledModes() -> [InputMode] {
-    var enabledModes = Set<InputMode>()
-    for (mode, inputSource) in getInputSource(modes: InputMode.allCases) {
-      if let enabled = getBool(for: inputSource, key: kTISPropertyInputSourceIsEnabled), enabled {
-        enabledModes.insert(mode)
-      }
-      if enabledModes.count == InputMode.allCases.count {
-        break
-      }
+    // kTISPropertyInputSourceIsEnabled on an installed source reflects bundle metadata
+    // (e.g. tsInputModeDefaultStateKey) rather than whether the user actually enabled the
+    // source, so consult the user's visible (enabled) input source list instead.
+    let visibleIDs = Set(visibleInputSourceIDs())
+    return InputMode.allCases.filter { visibleIDs.contains($0.rawValue) }
+  }
+
+  private func visibleInputSourceIDs() -> [String] {
+    guard let sourceList = TISCreateInputSourceList(nil, false)?.takeRetainedValue() as? [TISInputSource] else {
+      return []
     }
-    return Array(enabledModes)
+    return sourceList.compactMap { inputSource -> String? in
+      let sourceIDRef = TISGetInputSourceProperty(inputSource, kTISPropertyInputSourceID)
+      return unsafeBitCast(sourceIDRef, to: CFString?.self) as String?
+    }
   }
 
   func register() {
@@ -57,30 +62,45 @@ final class SquirrelInstaller {
       return
     }
     let modesToEnable = modes.isEmpty ? [.primary] : modes
-    for (mode, inputSource) in getInputSource(modes: modesToEnable) {
-      if let enabled = getBool(for: inputSource, key: kTISPropertyInputSourceIsEnabled), !enabled {
-        let error = TISEnableInputSource(inputSource)
-        print("Enable \(error == noErr ? "succeeds" : "fails") for input source: \(mode.rawValue)")
-      }
+    for (mode, inputSource) in getInputSource(modes: modesToEnable) where !enabledInputModes.contains(mode) {
+      let error = TISEnableInputSource(inputSource)
+      print("Enable \(error == noErr ? "succeeds" : "fails") for input source: \(mode.rawValue)")
     }
+    // Enabling an input source may take a while to propagate to the user's enabled source
+    // list (delays of up to a minute were observed on macOS 26). Poll until the sources
+    // show up so that a subsequent --select-input-source run does not race the update.
+    waitForEnabled(modesToEnable)
+  }
+
+  private func waitForEnabled(_ modes: [InputMode], timeout: TimeInterval = 60) {
+    let deadline = Date().addingTimeInterval(timeout)
+    while Date() < deadline {
+      let enabled = Set(enabledModes())
+      if modes.allSatisfy({ enabled.contains($0) }) {
+        return
+      }
+      Thread.sleep(forTimeInterval: 0.5)
+    }
+    print("Timed out waiting for these input sources to be enabled: \(modes.map { $0.rawValue })")
   }
 
   func select(mode: InputMode? = nil) {
-    let enabledInputModes = enabledModes()
     let modeToSelect = mode ?? .primary
+    var enabledInputModes = enabledModes()
     if !enabledInputModes.contains(modeToSelect) {
       if mode != nil {
         enable(modes: [modeToSelect])
+        enabledInputModes = enabledModes()
       } else {
         print("Default method not enabled yet: \(modeToSelect.rawValue)")
         return
       }
     }
     for (mode, inputSource) in getInputSource(modes: [modeToSelect]) {
-      if let enabled = getBool(for: inputSource, key: kTISPropertyInputSourceIsEnabled),
+      if enabledInputModes.contains(mode),
          let selectable = getBool(for: inputSource, key: kTISPropertyInputSourceIsSelectCapable),
          let selected = getBool(for: inputSource, key: kTISPropertyInputSourceIsSelected),
-         enabled && selectable && !selected {
+         selectable && !selected {
         let error = TISSelectInputSource(inputSource)
         print("Selection \(error == noErr ? "succeeds" : "fails") for input source: \(mode.rawValue)")
       } else {
@@ -97,11 +117,10 @@ final class SquirrelInstaller {
 
   func disable(modes: [InputMode] = []) {
     let modesToDisable = modes.isEmpty ? InputMode.allCases : modes
-    for (mode, inputSource) in getInputSource(modes: modesToDisable) {
-      if let enabled = getBool(for: inputSource, key: kTISPropertyInputSourceIsEnabled), enabled {
-        let error = TISDisableInputSource(inputSource)
-        print("Disable \(error == noErr ? "succeeds" : "fails") for input source: \(mode.rawValue)")
-      }
+    let enabledInputModes = Set(enabledModes())
+    for (mode, inputSource) in getInputSource(modes: modesToDisable) where enabledInputModes.contains(mode) {
+      let error = TISDisableInputSource(inputSource)
+      print("Disable \(error == noErr ? "succeeds" : "fails") for input source: \(mode.rawValue)")
     }
   }
 
