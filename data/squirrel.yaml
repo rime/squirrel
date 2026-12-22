@@ -75,6 +75,8 @@ style:
   #preedit_font_face: 'Avenir'
   #preedit_font_point: 16
 
+# Colors are written as 0xBBGGRR or 0xAABBGGRR. A color can also be 'accent',
+# which follows the accent color chosen in System Settings.
 preset_color_schemes:
   native:
     name: 系統配色
