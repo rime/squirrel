@@ -65,6 +65,8 @@ final class SquirrelTheme {
   private(set) var translucency = false
   private(set) var mutualExclusive = false
   private(set) var linear = false
+  private(set) var candidateCapsule = false
+  private(set) var candidateSpacing: CGFloat = 0
   private(set) var vertical = false
   private(set) var inlinePreedit = false
   private(set) var inlineCandidate = false
@@ -207,6 +209,8 @@ final class SquirrelTheme {
 
   func load(config: SquirrelConfig, dark: Bool) {
     linear ?= config.getString("style/candidate_list_layout").map { $0 == "linear" }
+    candidateCapsule ?= config.getBool("style/candidate_capsule")
+    candidateSpacing ?= config.getDouble("style/candidate_spacing")
     vertical ?= config.getString("style/text_orientation").map { $0 == "vertical" }
     inlinePreedit ?= config.getBool("style/inline_preedit")
     inlineCandidate ?= config.getBool("style/inline_candidate")
@@ -264,6 +268,8 @@ final class SquirrelTheme {
 
         // Per-color-scheme settings override global style settings.
         linear ?= config.getString("\(prefix)/candidate_list_layout").map { $0 == "linear" }
+        candidateCapsule ?= config.getBool("\(prefix)/candidate_capsule")
+        candidateSpacing ?= config.getDouble("\(prefix)/candidate_spacing")
         vertical ?= config.getString("\(prefix)/text_orientation").map { $0 == "vertical" }
         inlinePreedit ?= config.getBool("\(prefix)/inline_preedit")
         inlineCandidate ?= config.getBool("\(prefix)/inline_candidate")
@@ -294,6 +300,8 @@ final class SquirrelTheme {
     } else {
       available = false
     }
+
+    candidateSpacing = candidateSpacing.isFinite ? max(0, candidateSpacing) : 0
 
     fonts = decodeFonts(from: fontName)
     self.fontSize = fontSize
