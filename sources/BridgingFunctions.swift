@@ -17,6 +17,7 @@ extension RimeTraits: DataSizeable {}
 extension RimeCommit: DataSizeable {}
 extension RimeStatus_stdbool: DataSizeable {}
 extension RimeModule: DataSizeable {}
+extension RimeCandidatePreview: DataSizeable {}
 
 extension DataSizeable {
   static func rimeStructInit() -> Self {
