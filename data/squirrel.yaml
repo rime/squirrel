@@ -16,13 +16,13 @@ chord_duration: 0.1  # seconds
 show_notifications_when: appropriate
 
 # Menu-bar status icon.
-#   show — set to true to display the icon in the menu bar.
+#   show — whether to show the icon at all; set to false for a clean menu bar.
 # The icon's text is the schema's short state label for ascii_mode (via
 # get_state_label_abbreviated). Schemas declaring `abbrev: [中, Ａ]` get
 # compact glyphs; otherwise the schema's `states:` value is used as-is.
 # Falls back to "中" / "Ａ" when no `states:` is defined.
 status_icon:
-  show: false
+  show: true
 
 style:
   color_scheme: native
@@ -32,7 +32,8 @@ style:
 
   # horizontal is Deprecated since 0.36, Squirrel 0.15, removed since 1.0.1
   candidate_list_layout: stacked  # stacked | linear
-  # Capsule for a single horizontal candidate row with inline_preedit enabled and show_paging disabled.
+  # Use capsules for short status messages and single horizontal candidate rows with
+  # inline_preedit enabled and show_paging disabled.
   candidate_capsule: false
   # Extra space in points between candidates in a horizontal linear layout.
   candidate_spacing: 0
@@ -44,9 +45,8 @@ style:
   memorize_size: true
   # Whether transparent colors stack on each other
   mutual_exclusive: false
-  # Enable translucency (Liquid Glass on macOS 26+). Set to false to disable it.
-  # Use a transparent or translucent back_color with custom color schemes or on macOS 13–25.
-  translucency: true
+  # Enable the background effect. A transparent or translucent back_color lets it show through.
+  translucency: false
   # Enable to show small arrows that indicates if paging up/down is possible
   show_paging: false
 

@@ -10,6 +10,8 @@ import AppKit
 final class SquirrelPanel: NSPanel {
   private let view: SquirrelView
   private let back: NSView
+  private let glassCapsuleMask = CAShapeLayer()
+  private var regularGlassRadius: CGFloat?
   var inputController: SquirrelInputController?
 
   var position: NSRect
@@ -42,10 +44,8 @@ final class SquirrelPanel: NSPanel {
     self.hasShadow = true
     self.isOpaque = false
     self.backgroundColor = .clear
-    if back is NSVisualEffectView {
-      back.wantsLayer = true
-      back.layer?.mask = view.backgroundMask
-    }
+    back.wantsLayer = true
+    back.layer?.mask = view.backgroundMask
     let contentView = NSView()
     contentView.addSubview(back)
     contentView.addSubview(view)
@@ -282,17 +282,17 @@ final class SquirrelPanel: NSPanel {
 
     view.textView.textContentStorage?.attributedString = text
     view.textView.setLayoutOrientation(vertical ? .vertical : .horizontal)
-
-    // Force TextKit 2 layout before measuring wrapped text and highlight bounds.
-    let textWidth = maxTextWidth(edgeInset: theme.edgeInset)
-    let maxTextHeight = vertical ? screenRect.width - theme.edgeInset.width * 2 : screenRect.height - theme.edgeInset.height * 2
-    view.textContainer.size = NSSize(width: textWidth, height: maxTextHeight)
-    view.textLayoutManager.ensureLayout(for: view.textLayoutManager.documentRange)
-
-    // Keep very tall wrapped text from auto-scrolling past the first line.
-    view.textView.scrollToBeginningOfDocument(nil)
-
     view.drawView(candidateRanges: candidateRanges, hilightedIndex: index, preeditRange: preeditRange, highlightedPreeditRange: highlightedPreeditRange, canPageUp: page > 0, canPageDown: !lastPage)
+
+    if !view.canLayoutCandidateCapsule {
+      let textWidth = maxTextWidth(edgeInset: theme.edgeInset)
+      let maxTextHeight = vertical ? screenRect.width - theme.edgeInset.width * 2 : screenRect.height - theme.edgeInset.height * 2
+      view.textContainer.size = NSSize(width: textWidth, height: maxTextHeight)
+      view.textLayoutManager.ensureLayout(for: view.textLayoutManager.documentRange)
+
+      // Keep very tall wrapped text from auto-scrolling past the first line.
+      view.textView.scrollToBeginningOfDocument(nil)
+    }
     show()
   }
 
@@ -355,36 +355,70 @@ private extension SquirrelPanel {
     return maxWidth
   }
 
+  func layoutText(edgeInset: NSSize) -> CGFloat {
+    view.textView.textContainerInset = edgeInset
+    let width = maxTextWidth(edgeInset: edgeInset)
+    view.textContainer.size = NSSize(width: width, height: .greatestFiniteMagnitude)
+    view.textLayoutManager.ensureLayout(for: view.textLayoutManager.documentRange)
+    view.textView.bounds.origin = .zero
+    return width
+  }
+
+  func layoutCandidateCapsule(availableSize: NSSize, theme: SquirrelTheme) -> NSSize? {
+    guard view.canLayoutCandidateCapsule, let attributedString = view.textContentStorage.attributedString else { return nil }
+
+    let inset = NSSize(width: 12, height: 3)
+    let original = NSAttributedString(attributedString: attributedString)
+    let text = NSMutableAttributedString(attributedString: original)
+    let paragraph = NSMutableParagraphStyle()
+    paragraph.paragraphSpacingBefore = theme.preeditLinespace / 2 - theme.linespace
+    paragraph.paragraphSpacing = theme.linespace / 2
+    paragraph.lineSpacing = theme.linespace
+    text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
+    view.textContentStorage.attributedString = text
+    _ = layoutText(edgeInset: inset)
+
+    let content = view.contentRect.size
+    let size = NSSize(width: content.width + inset.width * 2, height: content.height + inset.height * 2)
+    guard size.width <= availableSize.width, size.height <= availableSize.height, view.layoutCandidateCapsule(size: size) else {
+      view.textContentStorage.attributedString = original
+      return nil
+    }
+    return inset
+  }
+
+  func layoutStatusMessageCapsule(availableSize: NSSize, theme: SquirrelTheme) -> NSSize? {
+    guard theme.candidateCapsule else { return nil }
+
+    let inset = theme.vertical ? NSSize(width: 3, height: 8) : NSSize(width: 8, height: 3)
+    _ = layoutText(edgeInset: inset)
+    let content = view.contentRect.size
+    let size = NSSize(width: content.width + inset.width * 2, height: content.height + inset.height * 2)
+    let panelSize = theme.vertical ? NSSize(width: size.height, height: size.width) : size
+    guard panelSize.width <= availableSize.width, panelSize.height <= availableSize.height,
+          view.layoutStatusMessageCapsule(size: size, padding: inset.width - 2) else { return nil }
+    return inset
+  }
+
   // swiftlint:disable:next cyclomatic_complexity
   func show(isStatus: Bool = false) {
     currentScreen()
     let theme = view.currentTheme
     let vertical = theme.vertical
     // A custom light theme without a dark counterpart needs the light appearance for its content.
-    appearance = theme.native || view.darkTheme.available ? nil : NSAppearance(named: .aqua)
-
-    var edgeInset = theme.edgeInset
-    if isStatus && theme.usesLiquidGlass {
-      let horizontalInset: CGFloat = 8
-      // In vertical mode the content rotates, so its height sets the visible left and right inset.
-      if vertical {
-        edgeInset.height = horizontalInset
-      } else {
-        edgeInset.width = horizontalInset
-      }
-    }
-    view.textView.textContainerInset = edgeInset
-
-    let textWidth = maxTextWidth(edgeInset: edgeInset)
-    // Measure natural text height before constraining the panel.
-    view.textContainer.size = NSSize(width: textWidth, height: .greatestFiniteMagnitude)
+    appearance = theme.native || view.darkTheme.available ? NSApp.effectiveAppearance : NSAppearance(named: .aqua)
 
     // Do not let NSTextView shrink the container to the current view width; it can loop or hide text.
     view.textContainer.widthTracksTextView = false
     view.textContainer.heightTracksTextView = false
 
-    view.textLayoutManager.ensureLayout(for: view.textLayoutManager.documentRange)
-    view.textView.bounds.origin = .zero
+    let maxAllowedWidth = screenRect.width * 0.95
+    let maxAllowedHeight = screenRect.height * 0.95
+    let availableSize = NSSize(width: maxAllowedWidth, height: maxAllowedHeight)
+    let capsuleInset = isStatus ? layoutStatusMessageCapsule(availableSize: availableSize, theme: theme)
+                                : layoutCandidateCapsule(availableSize: availableSize, theme: theme)
+    let edgeInset = capsuleInset ?? theme.edgeInset
+    let textWidth = capsuleInset == nil ? layoutText(edgeInset: edgeInset) : maxTextWidth(edgeInset: edgeInset)
 
     func panelSize(for contentSize: NSSize) -> NSSize {
       let width = contentSize.width + edgeInset.width * 2 + theme.pagingOffset
@@ -394,8 +428,6 @@ private extension SquirrelPanel {
 
     var contentSize = view.contentRect.size
     var naturalPanelSize = panelSize(for: contentSize)
-    let maxAllowedWidth = screenRect.width * 0.95
-    let maxAllowedHeight = screenRect.height * 0.95
 
     let requiresFullScreen = naturalPanelSize.width > maxAllowedWidth || naturalPanelSize.height > maxAllowedHeight
 
@@ -499,15 +531,28 @@ private extension SquirrelPanel {
     textFrame.origin.x += theme.pagingOffset
     view.textView.frame = textFrame
 
-    let background = view.layoutBackground(in: textFrame, isStatus: isStatus)
     back.isHidden = !theme.translucency
-    if #available(macOS 26.0, *), let glass = back as? NSGlassEffectView {
-      glass.frame = background.frame
-      glass.cornerRadius = background.radius
-    } else {
-      back.frame = subviewFrame
+    if theme.translucency {
+      var backFrame = subviewFrame
+      backFrame.size.width += theme.pagingOffset
+      if #available(macOS 26.0, *), let glass = back as? NSGlassEffectView {
+        if let background = view.capsuleBackground(in: textFrame) {
+          if regularGlassRadius == nil { regularGlassRadius = glass.cornerRadius }
+          // Clip the glass rim to the capsule's outline.
+          glassCapsuleMask.path = CGPath(roundedRect: NSRect(origin: .zero, size: background.frame.size),
+                                         cornerWidth: background.radius, cornerHeight: background.radius, transform: nil)
+          glass.layer?.mask = glassCapsuleMask
+          glass.cornerRadius = background.radius
+          backFrame = background.frame
+        } else if let regularGlassRadius {
+          glass.cornerRadius = regularGlassRadius
+          glass.layer?.mask = view.backgroundMask
+          self.regularGlassRadius = nil
+        }
+      }
+      back.frame = backFrame
+      back.appearance = NSApp.effectiveAppearance
     }
-    back.appearance = theme.native ? nil : NSApp.effectiveAppearance
 
     alphaValue = theme.alpha
     displayIfNeeded()

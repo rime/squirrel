@@ -62,7 +62,7 @@ final class SquirrelTheme {
   private(set) var baseOffset: CGFloat = 0
   private(set) var alpha: CGFloat = 1
 
-  private(set) var translucency = true
+  private(set) var translucency = false
   private(set) var mutualExclusive = false
   private(set) var linear = false
   private(set) var candidateCapsule = false
@@ -71,15 +71,6 @@ final class SquirrelTheme {
   private(set) var inlinePreedit = false
   private(set) var inlineCandidate = false
   private(set) var showPaging = false
-
-  var usesLiquidGlass: Bool {
-    if #available(macOS 26.0, *) { return translucency }
-    return false
-  }
-
-  var pagingColor: NSColor {
-    usesLiquidGlass ? candidateTextColor : backgroundColor
-  }
 
   private var fonts = [NSFont]()
   private var labelFonts = [NSFont]()
