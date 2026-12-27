@@ -32,6 +32,11 @@ style:
 
   # horizontal is Deprecated since 0.36, Squirrel 0.15, removed since 1.0.1
   candidate_list_layout: stacked  # stacked | linear
+  # Use capsules for short status messages and single horizontal candidate rows with
+  # inline_preedit enabled and show_paging disabled.
+  candidate_capsule: false
+  # Extra space in points between candidates in a horizontal linear layout.
+  candidate_spacing: 0
   text_orientation: horizontal  # horizontal | vertical
   inline_preedit: true
   # Whether to embed selected candidate as text in input field
@@ -40,7 +45,7 @@ style:
   memorize_size: true
   # Whether transparent colors stack on each other
   mutual_exclusive: false
-  # Whether to use a translucent background. Only visible when background color is transparent
+  # Enable the background effect. A transparent or translucent back_color lets it show through.
   translucency: false
   # Enable to show small arrows that indicates if paging up/down is possible
   show_paging: false
