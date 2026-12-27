@@ -476,48 +476,21 @@ private extension SquirrelInputController {
       let caretPos = String.Index(preedit.utf8.index(preedit.utf8.startIndex, offsetBy: Int(ctx.composition.cursor_pos)), within: preedit) ?? preedit.startIndex
 
       if inlineCandidate {
-        var candidatePreview = ctx.commit_text_preview.map { String(cString: $0) } ?? ""
-        let endOfCandidatePreview = candidatePreview.endIndex
-        if inlinePreedit {
-          // 左移光標後的情形：
-          // preedit:             ^已選某些字[xiang zuo yi dong]|guangbiao$
-          // commit_text_preview: ^已選某些字向左移動$
-          // candidate_preview:   ^已選某些字[向左移動]|guangbiao$
-          // 繼續翻頁至指定更短字詞的情形：
-          // preedit:             ^已選某些字[xiang zuo]yidong|guangbiao$
-          // commit_text_preview: ^已選某些字向左yidong$
-          // candidate_preview:   ^已選某些字[向左]yidong|guangbiao$
-          // 光標移至當前段落最左端的情形：
-          // preedit:             ^已選某些字|[xiang zuo yi dong guang biao]$
-          // commit_text_preview: ^已選某些字向左移動光標$
-          // candidate_preview:   ^已選某些字|[向左移動光標]$
-          // 討論：
-          // preedit 與 commit_text_preview 中“已選某些字”部分一致
-          // 因此，選中範圍即正在翻譯的碼段“向左移動”中，兩者的 start 值一致
-          // 光標位置的範圍是 start ..= endOfCandidatePreview
-          if caretPos >= end && caretPos < preedit.endIndex {
-            // 從 preedit 截取光標後未翻譯的編碼“guangbiao”
-            candidatePreview += preedit[caretPos...]
-          }
-        } else {
-          // 翻頁至指定更短字詞的情形：
-          // preedit:             ^已選某些字[xiang zuo]yidong|guangbiao$
-          // commit_text_preview: ^已選某些字向左yidongguangbiao$
-          // candidate_preview:   ^已選某些字[向左???]|$
-          // 光標移至當前段落最左端，繼續翻頁至指定更短字詞的情形：
-          // preedit:             ^已選某些字|[xiang zuo]yidongguangbiao$
-          // commit_text_preview: ^已選某些字向左yidongguangbiao$
-          // candidate_preview:   ^已選某些字|[向左]???$
-          // FIXME: add librime APIs to support preview candidate without remaining code.
-        }
-        // preedit can contain additional prompt text before start:
-        // ^(prompt)[selection]$
-        let start = min(start, candidatePreview.endIndex)
-        let caretPos = caretPos <= start ? caretPos : endOfCandidatePreview
-        show(preedit: candidatePreview,
-             selRange: NSRange(location: start.utf16Offset(in: candidatePreview),
-                               length: candidatePreview.utf16.distance(from: start, to: candidatePreview.endIndex)),
-             caretPos: caretPos.utf16Offset(in: candidatePreview))
+        var preview = RimeCandidatePreview.rimeStructInit()
+        _ = rimeAPI.get_candidate_preview(session, &preview)
+        let before = preview.text_before_selection.map { String(cString: $0) } ?? ""
+        let selected = preview.selected_text.map { String(cString: $0) } ?? ""
+        let after = preview.text_after_selection.map { String(cString: $0) } ?? ""
+        _ = rimeAPI.free_candidate_preview(&preview)
+
+        // Without inline preedit, hide the unconverted trailing input and show
+        // only what committing the candidate would produce.
+        let display = before + selected + (inlinePreedit ? after : "")
+        let selRange = NSRange(location: before.utf16.count, length: selected.utf16.count)
+        let previewCaretPos = caretPos <= start ? selRange.location : NSMaxRange(selRange)
+        show(preedit: display,
+             selRange: selRange,
+             caretPos: previewCaretPos)
       } else {
         if inlinePreedit {
           show(preedit: preedit, selRange: NSRange(location: start.utf16Offset(in: preedit), length: preedit.utf16.distance(from: start, to: end)), caretPos: caretPos.utf16Offset(in: preedit))
