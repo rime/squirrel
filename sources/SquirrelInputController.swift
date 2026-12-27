@@ -14,7 +14,8 @@ final class SquirrelInputController: IMKInputController {
   private weak var client: IMKTextInput?
   private let rimeAPI: RimeApi_stdbool = rime_get_api_stdbool().pointee
   private var preedit: String = ""
-  private var selRange: NSRange = .empty
+  // Match the empty preedit so the first unhandled key doesn't send setMarkedText("").
+  private var selRange = NSRange(location: 0, length: 0)
   private var caretPos: Int = 0
   private var lastModifiers: NSEvent.ModifierFlags = .init()
   private var session: RimeSessionId = 0
