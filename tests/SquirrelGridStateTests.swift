@@ -86,27 +86,45 @@ final class SquirrelGridStateTests: XCTestCase {
   }
 
   func testInterpretKeySelectsByDigitAndSwallowsEmptySlots() {
-    let state = makeCollapsedState()
-    let context = SquirrelGridKeyContext(maxColumns: 5, visibleRows: 5)
+    var state = makeCollapsedState()
+    let collapsedContext = SquirrelGridKeyContext(maxColumns: 5, visibleRows: 5)
 
-    XCTAssertEqual(state.interpretKey(.printable("2"), context: context), .selectCandidate(globalIndex: 1))
-    XCTAssertEqual(state.interpretKey(.keypadDigit(3), context: context), .selectCandidate(globalIndex: 2))
+    // Collapsed slots matching librime's own page pass through so librime processors run first.
+    XCTAssertEqual(state.interpretKey(.printable("2"), context: collapsedContext), .passThrough)
+    XCTAssertEqual(state.interpretKey(.keypadDigit(3), context: collapsedContext), .passThrough)
     // Slot 4 exists in the grid but the row has only 3 cells.
-    XCTAssertEqual(state.interpretKey(.printable("5"), context: context), .consumedNoChange)
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: collapsedContext), .consumedNoChange)
+    XCTAssertEqual(state.interpretKey(.keypadDigit(5), context: collapsedContext), .consumedNoChange)
     // Beyond grid_max_columns: not a grid key at all.
-    XCTAssertEqual(state.interpretKey(.printable("7"), context: context), .passThrough)
-    XCTAssertEqual(state.interpretKey(.keypadDigit(7), context: context), .passThrough)
-    XCTAssertEqual(state.interpretKey(.printable("a"), context: context), .passThrough)
+    XCTAssertEqual(state.interpretKey(.printable("7"), context: collapsedContext), .passThrough)
+    XCTAssertEqual(state.interpretKey(.keypadDigit(7), context: collapsedContext), .passThrough)
+    XCTAssertEqual(state.interpretKey(.printable("a"), context: collapsedContext), .passThrough)
+
+    // Expanded: digits select directly against the active row.
+    state.isExpanded = true
+    state.packedRows = makePacked(makeRows([3]), isExpanded: true)
+    let expandedContext = SquirrelGridKeyContext(maxColumns: 5, visibleRows: 5)
+    XCTAssertEqual(state.interpretKey(.printable("2"), context: expandedContext), .selectCandidate(globalIndex: 1))
+    XCTAssertEqual(state.interpretKey(.keypadDigit(3), context: expandedContext), .selectCandidate(globalIndex: 2))
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: expandedContext), .consumedNoChange)
   }
 
   func testInterpretKeyUsesAlternativeSelectKeysInsteadOfLabels() {
-    let state = makeCollapsedState()
+    var state = makeCollapsedState()
     let context = SquirrelGridKeyContext(selectKeys: "asd", maxColumns: 5, visibleRows: 5)
 
-    XCTAssertEqual(state.interpretKey(.printable("s"), context: context), .selectCandidate(globalIndex: 1))
+    // Collapsed matching librime's own page delegates the select key to librime first.
+    XCTAssertEqual(state.interpretKey(.printable("s"), context: context), .passThrough)
     // With alternative select keys, the digits of the first slots no longer select.
     XCTAssertEqual(state.interpretKey(.printable("2"), context: context), .passThrough)
-    // The keypad still does, as in librime's selector.
+    // The keypad still selects in librime's selector, so collapsed matching slots pass through.
+    XCTAssertEqual(state.interpretKey(.keypadDigit(2), context: context), .passThrough)
+
+    // Expanded: alternative select keys select directly on the active row.
+    state.isExpanded = true
+    state.packedRows = makePacked(makeRows([3]), isExpanded: true)
+    XCTAssertEqual(state.interpretKey(.printable("s"), context: context), .selectCandidate(globalIndex: 1))
+    XCTAssertEqual(state.interpretKey(.printable("2"), context: context), .passThrough)
     XCTAssertEqual(state.interpretKey(.keypadDigit(2), context: context), .selectCandidate(globalIndex: 1))
   }
 
@@ -316,5 +334,265 @@ final class SquirrelGridStateTests: XCTestCase {
     XCTAssertNotNil(state.preferredCenterX)
 
     XCTAssertFalse(state.selectCandidate(globalIndex: 999, in: rows, visibleRows: 4, topMargin: 1, bottomMargin: 1))
+  }
+
+  func testInterpretKeyCollapsedDelegatesMatchingRimePageAndHandlesOverflow() {
+    let state = makeCollapsedState(cellCount: 8)
+    let page0Context = SquirrelGridKeyContext(rimePageStart: 0, rimePageSize: 5, maxColumns: 9, visibleRows: 5)
+
+    // Matching librime page 0 slot -> passThrough so librime processors run first.
+    XCTAssertEqual(state.interpretKey(.printable("2"), context: page0Context), .passThrough)
+    XCTAssertEqual(state.interpretKey(.keypadDigit(2), context: page0Context), .passThrough)
+    // Slot 5 is beyond librime's page_size (5) -> grid selects globalIndex 5 directly.
+    XCTAssertEqual(state.interpretKey(.printable("6"), context: page0Context), .selectCandidate(globalIndex: 5))
+    XCTAssertEqual(state.interpretKey(.keypadDigit(6), context: page0Context), .selectCandidate(globalIndex: 5))
+    // Slot 8 is beyond the 8 visible cells -> swallowed.
+    XCTAssertEqual(state.interpretKey(.printable("9"), context: page0Context), .consumedNoChange)
+    XCTAssertEqual(state.interpretKey(.keypadDigit(9), context: page0Context), .consumedNoChange)
+
+    // After highlighting past page 0 (rimePageStart == 5), slot 0 no longer matches librime's page.
+    let page1Context = SquirrelGridKeyContext(rimePageStart: 5, rimePageSize: 5, maxColumns: 9, visibleRows: 5)
+    XCTAssertEqual(state.interpretKey(.printable("1"), context: page1Context), .selectCandidate(globalIndex: 0))
+    XCTAssertEqual(state.interpretKey(.keypadDigit(1), context: page1Context), .selectCandidate(globalIndex: 0))
+  }
+
+  func testInterpretKeyCollapsedHandlesShortAlternativeSelectKeysOverflow() {
+    let state = makeCollapsedState(cellCount: 4)
+    let context = SquirrelGridKeyContext(selectKeys: "asd", rimePageStart: 0, rimePageSize: 5, maxColumns: 5, visibleRows: 5)
+
+    // Slot 0 matches select_keys ("a") and librime's current page -> passThrough.
+    XCTAssertEqual(state.interpretKey(.printable("a"), context: context), .passThrough)
+    // Slot 3 is beyond select_keys.count (3) -> grid handles it because librime won't fall back to digits.
+    XCTAssertEqual(state.interpretKey(.printable("4"), context: context), .selectCandidate(globalIndex: 3))
+    // Slot 4 is empty -> swallowed.
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: context), .consumedNoChange)
+  }
+
+  func testInterpretKeyCollapsedPassesRecognizerInputsToRime() {
+    let patterns = [
+      "^R[0-9]+[.]?[0-9]*",
+      "^N[0-9]{1,8}",
+      "^cC.+",
+      "^(www[.]|https?:).*$",
+      "[A-Z][-_+.'0-9A-Za-z]*$"
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
+    let state = makeCollapsedState(cellCount: 3)
+
+    func context(input: String) -> SquirrelGridKeyContext {
+      SquirrelGridKeyContext(
+        rawInput: input,
+        caretByteOffset: input.utf8.count,
+        recognizerPatterns: patterns,
+        maxColumns: 5,
+        visibleRows: 5
+      )
+    }
+
+    XCTAssertEqual(state.interpretKey(.printable("1"), context: context(input: "R")), .passThrough)
+    // Keypad slot 0 matches librime's current page 1-to-1 -> passThrough.
+    XCTAssertEqual(state.interpretKey(.keypadDigit(1), context: context(input: "R")), .passThrough)
+    // Even for an empty slot (slot 4 >= 3 visible cells), printable recognizer input goes to librime.
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: context(input: "R")), .passThrough)
+    // librime's Recognizer ignores XK_KP_* while Selector accepts it, so empty keypad slots stay swallowed.
+    XCTAssertEqual(state.interpretKey(.keypadDigit(5), context: context(input: "R")), .consumedNoChange)
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: context(input: "R1234.")), .passThrough)
+    XCTAssertEqual(state.interpretKey(.printable("2"), context: context(input: "N")), .passThrough)
+    XCTAssertEqual(state.interpretKey(.printable("1"), context: context(input: "cC")), .passThrough)
+    XCTAssertEqual(state.interpretKey(.equal, context: context(input: "cC1+2")), .passThrough)
+    XCTAssertEqual(state.interpretKey(.printable("1"), context: context(input: "www.")), .passThrough)
+
+    // Normal inputs keep '=' expanding the grid and empty-slot digits swallowed.
+    XCTAssertEqual(state.interpretKey(.equal, context: context(input: "nihao")), .expandAndMove(targetRowDelta: 1))
+    XCTAssertEqual(state.interpretKey(.equal, context: context(input: "ni;o")), .expandAndMove(targetRowDelta: 1))
+    XCTAssertEqual(state.interpretKey(.equal, context: context(input: "Mac")), .expandAndMove(targetRowDelta: 1))
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: context(input: "nihao")), .consumedNoChange)
+  }
+
+  func testRecognizerEmptyPatternCaretMidInputExhaustionAndExpandedMode() {
+    // Foundation rejects "" outright (throwing Code=2048), so filtered/failed patterns yield [].
+    XCTAssertNil(try? NSRegularExpression(pattern: ""))
+    let emptyPatterns = [""].compactMap { pattern -> NSRegularExpression? in
+      guard !pattern.isEmpty else { return nil }
+      return try? NSRegularExpression(pattern: pattern)
+    }
+    let emptyContext = SquirrelGridKeyContext(
+      rawInput: "R",
+      caretByteOffset: 1,
+      recognizerPatterns: emptyPatterns,
+      maxColumns: 5,
+      visibleRows: 5
+    )
+    XCTAssertFalse(emptyContext.isRecognizerInput("1"))
+
+    let patterns = [
+      "^R[0-9]+[.]?[0-9]*",
+      "^N[0-9]{1,8}",
+      "^cC.+",
+      "[A-Z][-_+.'0-9A-Za-z]*$"
+    ].compactMap { try? NSRegularExpression(pattern: $0) }
+    var state = makeCollapsedState(cellCount: 3)
+
+    // Caret mid-input matching "^R..." passes through; non-matching mid-input swallows empty slot.
+    let midMatch = SquirrelGridKeyContext(
+      rawInput: "R12",
+      caretByteOffset: 1,
+      recognizerPatterns: patterns,
+      maxColumns: 5,
+      visibleRows: 5
+    )
+    XCTAssertEqual(state.interpretKey(.printable("3"), context: midMatch), .passThrough)
+
+    let midNonMatch = SquirrelGridKeyContext(
+      rawInput: "nihaoA",
+      caretByteOffset: 2,
+      recognizerPatterns: patterns,
+      maxColumns: 5,
+      visibleRows: 5
+    )
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: midNonMatch), .consumedNoChange)
+
+    // Pattern exhaustion: "N20261228" already has 8 digits; inserting "5" no longer covers "^N[0-9]{1,8}".
+    // Isolate "^N[0-9]{1,8}" (rime-ice disables the uppercase "[A-Z]..." pattern with "").
+    let lunarPatterns = ["^N[0-9]{1,8}"].compactMap { try? NSRegularExpression(pattern: $0) }
+    let exhausted = SquirrelGridKeyContext(
+      rawInput: "N20261228",
+      caretByteOffset: 9,
+      recognizerPatterns: lunarPatterns,
+      maxColumns: 5,
+      visibleRows: 5
+    )
+    XCTAssertEqual(state.interpretKey(.printable("5"), context: exhausted), .consumedNoChange)
+
+    // Expanded mode keeps grid navigation and direct selection even for recognizer-shaped inputs.
+    state.isExpanded = true
+    state.packedRows = makePacked(makeRows([3, 3]), isExpanded: true)
+    let expandedNumber = SquirrelGridKeyContext(
+      rawInput: "R1234.",
+      caretByteOffset: 6,
+      recognizerPatterns: patterns,
+      maxColumns: 5,
+      visibleRows: 5
+    )
+    XCTAssertEqual(state.interpretKey(.printable("2"), context: expandedNumber), .selectCandidate(globalIndex: 1))
+
+    let expandedCalc = SquirrelGridKeyContext(
+      rawInput: "cC1+2",
+      caretByteOffset: 5,
+      recognizerPatterns: patterns,
+      maxColumns: 5,
+      visibleRows: 5
+    )
+    XCTAssertEqual(state.interpretKey(.equal, context: expandedCalc), .moveVertical(rowDelta: 1))
+  }
+
+  func testMovingDownFromLongFirstCandidateStaysInFirstColumn() {
+    var state = SquirrelGridState()
+    state.isExpanded = true
+    var rows = makeRows([1, 8])
+    rows[0] = SquirrelGridRow(rowIndex: 0, cells: [SquirrelGridCell(
+      globalIndex: 0, cellIndexInRow: 0, colSpan: 3, text: "我在试一试输入法", comment: "", xOffset: 0, width: 154
+    )])
+
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: 1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 0)
+  }
+
+  func testVerticalHistoryPreservedWhenReturningThroughLongFirstCandidate() {
+    let row0 = SquirrelGridRow(rowIndex: 0, cells: [
+      SquirrelGridCell(globalIndex: 0, cellIndexInRow: 0, colSpan: 3, text: "我在试一试输入法", comment: "", xOffset: 0, width: 154)
+    ])
+    let row1 = SquirrelGridRow(rowIndex: 1, cells: [
+      SquirrelGridCell(globalIndex: 1, cellIndexInRow: 0, colSpan: 1, text: "a", comment: "", xOffset: 0, width: 50),
+      SquirrelGridCell(globalIndex: 2, cellIndexInRow: 1, colSpan: 1, text: "b", comment: "", xOffset: 52, width: 50),
+      SquirrelGridCell(globalIndex: 3, cellIndexInRow: 2, colSpan: 1, text: "c", comment: "", xOffset: 104, width: 50)
+    ])
+    let rows = [row0, row1]
+
+    var state = SquirrelGridState()
+    state.isExpanded = true
+    XCTAssertTrue(state.selectCandidate(globalIndex: 2, in: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 1)
+
+    // Up to wide cell 0, then back down -> returns to cell 1.
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: -1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 0)
+    XCTAssertEqual(state.activeCellIndex, 0)
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: 1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 1)
+
+    // Right to cell 2, up to wide cell 0, then back down -> returns to cell 2.
+    XCTAssertTrue(state.applyRightMove(rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeCellIndex, 2)
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: -1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 0)
+    XCTAssertEqual(state.activeCellIndex, 0)
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: 1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 2)
+
+    // Left twice back to cell 0, up to wide cell 0, then back down -> returns to cell 0.
+    XCTAssertTrue(state.applyLeftMove(rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertTrue(state.applyLeftMove(rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeCellIndex, 0)
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: -1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 0)
+    XCTAssertEqual(state.activeCellIndex, 0)
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: 1, rows: rows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 0)
+  }
+
+  func testSelectCandidateZeroOnWideFirstCellAndExpandedRelocation() {
+    let expandedRow0 = SquirrelGridRow(rowIndex: 0, cells: [
+      SquirrelGridCell(globalIndex: 0, cellIndexInRow: 0, colSpan: 3, text: "我在试一试输入法", comment: "", xOffset: 0, width: 154)
+    ])
+    let expandedRow1 = SquirrelGridRow(rowIndex: 1, cells: [
+      SquirrelGridCell(globalIndex: 1, cellIndexInRow: 0, colSpan: 1, text: "a", comment: "", xOffset: 0, width: 50),
+      SquirrelGridCell(globalIndex: 2, cellIndexInRow: 1, colSpan: 1, text: "b", comment: "", xOffset: 52, width: 50),
+      SquirrelGridCell(globalIndex: 3, cellIndexInRow: 2, colSpan: 1, text: "c", comment: "", xOffset: 104, width: 50)
+    ])
+    let expandedRow2 = SquirrelGridRow(rowIndex: 2, cells: [
+      SquirrelGridCell(globalIndex: 4, cellIndexInRow: 0, colSpan: 1, text: "d", comment: "", xOffset: 0, width: 50),
+      SquirrelGridCell(globalIndex: 5, cellIndexInRow: 1, colSpan: 1, text: "e", comment: "", xOffset: 52, width: 50),
+      SquirrelGridCell(globalIndex: 6, cellIndexInRow: 2, colSpan: 1, text: "f", comment: "", xOffset: 104, width: 50)
+    ])
+    let expandedRows = [expandedRow0, expandedRow1, expandedRow2]
+
+    // selectCandidate(0) on wide first cell followed by vertical move lands on row 1 cell 0.
+    var state = SquirrelGridState()
+    state.isExpanded = true
+    XCTAssertTrue(state.selectCandidate(globalIndex: 0, in: expandedRows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertTrue(state.applyVerticalMove(rowDelta: 1, rows: expandedRows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(state.activeRow, 1)
+    XCTAssertEqual(state.activeCellIndex, 0)
+
+    // Collapsed right-move sets narrow preferredCenterX; relocating in expanded grid moves from the
+    // wrapped expanded coordinate (row 1 col 1) down to row 2 col 1 instead of row 1 col 2.
+    let collapsedRows = [SquirrelGridRow(rowIndex: 0, cells: [
+      SquirrelGridCell(globalIndex: 0, cellIndexInRow: 0, colSpan: 1, text: "我在试一试输入法", comment: "", xOffset: 0, width: 154),
+      SquirrelGridCell(globalIndex: 1, cellIndexInRow: 1, colSpan: 1, text: "a", comment: "", xOffset: 156, width: 50),
+      SquirrelGridCell(globalIndex: 2, cellIndexInRow: 2, colSpan: 1, text: "b", comment: "", xOffset: 208, width: 50)
+    ])]
+    var expandState = SquirrelGridState()
+    expandState.isExpanded = false
+    expandState.packedRows = makePacked(collapsedRows, isExpanded: false)
+    XCTAssertTrue(expandState.applyRightMove(rows: collapsedRows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertTrue(expandState.applyRightMove(rows: collapsedRows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(expandState.currentGlobalIndex(), 2)
+    guard let target = expandState.currentGlobalIndex() else {
+      XCTFail("Expected currentGlobalIndex to be non-nil")
+      return
+    }
+    expandState.isExpanded = true
+    expandState.packedRows = makePacked(expandedRows, isExpanded: true)
+    XCTAssertTrue(expandState.selectCandidate(globalIndex: target, in: expandedRows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(expandState.activeRow, 1)
+    XCTAssertEqual(expandState.activeCellIndex, 1)
+    XCTAssertTrue(expandState.applyVerticalMove(rowDelta: 1, rows: expandedRows, visibleRows: 5, topMargin: 1, bottomMargin: 1))
+    XCTAssertEqual(expandState.activeRow, 2)
+    XCTAssertEqual(expandState.activeCellIndex, 1)
   }
 }

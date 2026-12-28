@@ -125,6 +125,21 @@ final class SquirrelConfig: SquirrelConfigReading {
     rimeAPI.config_end(&iterator)
     return appOptions
   }
+
+  func getStringMap(_ section: String) -> [String: String] {
+    var result = [String: String]()
+    guard isOpen else { return result }
+    var iterator = RimeConfigIterator()
+    if rimeAPI.config_begin_map(&iterator, &config, section) {
+      while rimeAPI.config_next(&iterator) {
+        if let key = iterator.key, let path = iterator.path, let value = getString(String(cString: path)) {
+          result[String(cString: key)] = value
+        }
+      }
+      rimeAPI.config_end(&iterator)
+    }
+    return result
+  }
 }
 
 private extension SquirrelConfig {

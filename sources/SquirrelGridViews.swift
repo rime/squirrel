@@ -357,7 +357,6 @@ private extension SquirrelView {
     return root
   }
 
-  // swiftlint:disable:next function_parameter_count
   func makeSpringAnimation(
     keyPath: String,
     from fromValue: Any,
@@ -396,7 +395,6 @@ private extension SquirrelView {
     return makeSpringAnimation(keyPath: keyPath, from: fromValue, to: toValue, stiffness: 420, damping: 32, isAdditive: isAdditive)
   }
 
-  // swiftlint:disable:next function_parameter_count
   func applyBoxRect(
     _ targetRect: NSRect,
     from fromRect: NSRect?,
@@ -412,7 +410,7 @@ private extension SquirrelView {
     layer.bounds = targetBounds
     layer.position = targetPos
 
-    if animated, let fromRect, (fromRect.size != targetRect.size || fromRect.origin != targetRect.origin) {
+    if animated, let fromRect, fromRect != targetRect {
       let fromBounds = NSRect(origin: .zero, size: fromRect.size)
       let fromPos = NSPoint(x: fromRect.midX, y: fromRect.midY)
       layer.add(makeResizeAnimation(keyPath: "position", from: NSValue(point: fromPos), to: NSValue(point: targetPos), useEaseOut: useEaseOut), forKey: "position")
@@ -520,7 +518,6 @@ private extension SquirrelView {
     gridAnimationState.lastRow0Cells = layout.viewportTopRow == 0 ? (layout.visibleRows.first?.cells ?? []) : []
   }
 
-  // swiftlint:disable:next cyclomatic_complexity
   func updateGridBackgroundAndMaskLayers(
     layout: SquirrelGridLayout,
     fromCardRect: NSRect?,
@@ -753,47 +750,35 @@ private extension SquirrelView {
     }
   }
 
-  func runGridReflowTransitions(layout: SquirrelGridLayout) {
+  func gridReflowSpecs(for layout: SquirrelGridLayout) -> [SquirrelGridCellTransitionSpec] {
     let prevRow0ByIndex = Dictionary(uniqueKeysWithValues: gridAnimationState.lastRow0Cells.map { ($0.globalIndex, $0.frame.minX) })
+    let newRow0Cells = layout.visibleRows.first?.cells ?? []
     var specs = [SquirrelGridCellTransitionSpec]()
-
-    if layout.isExpanded {
-      let newRow0Cells = layout.visibleRows.first?.cells ?? []
-      let row0PushedDown = gridAnimationState.lastRow0Cells.count > newRow0Cells.count
-
-      for cell in newRow0Cells {
-        if let prevX = prevRow0ByIndex[cell.globalIndex] {
-          let deltaX = prevX - cell.frame.minX
-          if abs(deltaX) > 1.0 {
-            specs.append(SquirrelGridCellTransitionSpec(cell: cell, fromDeltaX: deltaX, fadeIn: false))
-          }
+    for cell in newRow0Cells {
+      if let prevX = prevRow0ByIndex[cell.globalIndex] {
+        let deltaX = prevX - cell.frame.minX
+        if abs(deltaX) > 1.0 {
+          specs.append(SquirrelGridCellTransitionSpec(cell: cell, fromDeltaX: deltaX, fadeIn: false))
         }
-      }
-
-      if row0PushedDown && layout.visibleRows.count > 1 {
-        for cell in layout.visibleRows[1].cells {
-          specs.append(SquirrelGridCellTransitionSpec(cell: cell, fromDeltaX: -24.0, fadeIn: true))
-        }
-      }
-    } else {
-      let newRow0Cells = layout.visibleRows.first?.cells ?? []
-      for cell in newRow0Cells {
-        if let prevX = prevRow0ByIndex[cell.globalIndex] {
-          let deltaX = prevX - cell.frame.minX
-          if abs(deltaX) > 1.0 {
-            specs.append(SquirrelGridCellTransitionSpec(cell: cell, fromDeltaX: deltaX, fadeIn: false))
-          }
-        } else {
-          specs.append(SquirrelGridCellTransitionSpec(cell: cell, fromDeltaX: 24.0, fadeIn: true))
-        }
+      } else if !layout.isExpanded {
+        specs.append(SquirrelGridCellTransitionSpec(cell: cell, fromDeltaX: 24.0, fadeIn: true))
       }
     }
+    return specs
+  }
 
-    if !specs.isEmpty {
-      gridOverlayView.runCellTransitions(specs, clipRect: layout.gridContentRect, cellPaddingX: layout.cellPaddingX)
-      if !gridHighlightOverlayView.isHidden {
-        gridHighlightOverlayView.runCellTransitions(specs, clipRect: layout.gridContentRect, cellPaddingX: layout.cellPaddingX)
-      }
+  func runGridReflowTransitions(layout: SquirrelGridLayout) {
+    var specs = gridReflowSpecs(for: layout)
+    let newRow0Count = layout.visibleRows.first?.cells.count ?? 0
+    if layout.isExpanded && gridAnimationState.lastRow0Cells.count > newRow0Count && layout.visibleRows.count > 1 {
+      specs.append(contentsOf: layout.visibleRows[1].cells.map {
+        SquirrelGridCellTransitionSpec(cell: $0, fromDeltaX: -24.0, fadeIn: true)
+      })
+    }
+    guard !specs.isEmpty else { return }
+    gridOverlayView.runCellTransitions(specs, clipRect: layout.gridContentRect, cellPaddingX: layout.cellPaddingX)
+    if !gridHighlightOverlayView.isHidden {
+      gridHighlightOverlayView.runCellTransitions(specs, clipRect: layout.gridContentRect, cellPaddingX: layout.cellPaddingX)
     }
   }
 }

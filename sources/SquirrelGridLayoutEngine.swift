@@ -30,13 +30,7 @@ enum SquirrelGridLayoutEngine {
     }
 
     func labelString(for slot: Int) -> String {
-      if slot >= 0 && slot < resolvedLabels.count {
-        return resolvedLabels[slot]
-      } else if slot == 9 {
-        return "0"
-      } else {
-        return "\(slot + 1)"
-      }
+      SquirrelGridLayoutEngine.labelString(for: slot, resolvedLabels: resolvedLabels)
     }
   }
 
@@ -49,10 +43,9 @@ enum SquirrelGridLayoutEngine {
     return []
   }
 
-  static func labelString(for slot: Int, selectLabels: [String]) -> String {
-    let labels = explicitLabels(from: selectLabels)
-    if slot >= 0 && slot < labels.count {
-      return labels[slot]
+  static func labelString(for slot: Int, resolvedLabels: [String]) -> String {
+    if slot >= 0 && slot < resolvedLabels.count {
+      return resolvedLabels[slot]
     } else if slot == 9 {
       return "0"
     } else {
@@ -67,7 +60,7 @@ enum SquirrelGridLayoutEngine {
 
   // Maps a typed character to a slot of the active row the way librime's selector does:
   // by position in "menu/alternative_select_keys" when the schema sets them, by digit otherwise.
-  // Slots beyond the configured select keys take the digit that labelString(for:selectLabels:) shows.
+  // Slots beyond the configured select keys take the digit that labelString(for:resolvedLabels:) shows.
   // Display labels ("menu/alternative_select_labels") never act as keys.
   static func slotIndex(for keyChar: String, selectKeys: String, maxSlots: Int) -> Int? {
     guard maxSlots > 0, keyChar.count == 1 else { return nil }

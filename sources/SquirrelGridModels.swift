@@ -102,6 +102,15 @@ struct SquirrelGridLayout {
 struct SquirrelGridWidthKey: Hashable {
   let globalIndex: Int
   let slot: Int
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    lhs.globalIndex == rhs.globalIndex && lhs.slot == rhs.slot
+  }
+
+  func hash(into hasher: inout Hasher) {
+    hasher.combine(globalIndex)
+    hasher.combine(slot)
+  }
 }
 
 struct SquirrelGridMeasureSignature: Equatable {
@@ -117,6 +126,13 @@ struct SquirrelGridMeasureSignature: Equatable {
   let screenWidth: CGFloat
   let borderWidth: CGFloat
   let gridRowStyle: SquirrelTheme.GridRowStyle
+
+  static func == (lhs: Self, rhs: Self) -> Bool {
+    (lhs.selectLabels, lhs.candidateFormat, lhs.fontName, lhs.fontSize, lhs.labelFontName, lhs.labelFontSize)
+      == (rhs.selectLabels, rhs.candidateFormat, rhs.fontName, rhs.fontSize, rhs.labelFontName, rhs.labelFontSize)
+      && (lhs.commentFontName, lhs.commentFontSize, lhs.gridWidth, lhs.screenWidth, lhs.borderWidth, lhs.gridRowStyle)
+        == (rhs.commentFontName, rhs.commentFontSize, rhs.gridWidth, rhs.screenWidth, rhs.borderWidth, rhs.gridRowStyle)
+  }
 }
 
 enum SquirrelGridHitResult: Equatable {

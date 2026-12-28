@@ -28,21 +28,7 @@ extension SquirrelInputController {
       gridState.collapsePreserving(globalIndex: currentGlobalIndex, collapsedRows: collapsedPacked.allRows)
       syncGridHighlightAndRefresh(panel: panel)
     } else {
-      gridState.isExpanded = true
-      gridState.packedRows = nil
-      let maxCols = effectiveGridMaxColumns(panel)
-      let targetCount = max(gridState.candidates.count, (panel.gridVisibleRowsConfig + 4) * maxCols)
-      fetchGridCandidates(minCount: targetCount)
-      let expandedPacked = ensurePackedRows(panel: panel)
-      if let target = currentGlobalIndex {
-        gridState.selectCandidate(
-          globalIndex: target,
-          in: expandedPacked.allRows,
-          visibleRows: panel.gridVisibleRowsConfig,
-          topMargin: panel.gridTopMarginConfig,
-          bottomMargin: panel.gridBottomMarginConfig
-        )
-      }
+      expandGridPreservingSelection(panel: panel, maxCols: effectiveGridMaxColumns(panel))
       syncGridHighlightAndRefresh(panel: panel)
     }
   }
@@ -53,24 +39,25 @@ extension SquirrelInputController {
           !gridState.candidates.isEmpty,
           delta != 0 else { return }
     let maxCols = effectiveGridMaxColumns(panel)
+    let wasCollapsed = !gridState.isExpanded
     if !gridState.isExpanded {
       let initialPacked = ensurePackedRows(panel: panel)
-      guard delta > 0, (gridState.hasMore || initialPacked.hasHiddenCollapsedCandidates) else { return }
-      gridState.isExpanded = true
-      gridState.packedRows = nil
-      fetchGridCandidates(minCount: max(gridState.candidates.count, (panel.gridVisibleRowsConfig + 4) * maxCols))
+      guard delta > 0 else { return }
+      guard gridState.hasMore || initialPacked.hasHiddenCollapsedCandidates else { return }
+      expandGridPreservingSelection(panel: panel, maxCols: maxCols)
     }
     if delta > 0 {
-      ensureRowsLoaded(throughRow: gridState.activeRow + panel.gridVisibleRowsConfig + 3, maxCols: maxCols, panel: panel)
+      ensureRowsLoaded(throughRow: gridState.activeRow + delta + panel.gridVisibleRowsConfig + 3, maxCols: maxCols, panel: panel)
     }
     let packed = ensurePackedRows(panel: panel)
-    if gridState.applyVerticalMove(
+    let moved = gridState.applyVerticalMove(
       rowDelta: delta,
       rows: packed.allRows,
       visibleRows: panel.gridVisibleRowsConfig,
       topMargin: panel.gridTopMarginConfig,
       bottomMargin: panel.gridBottomMarginConfig
-    ) {
+    )
+    if moved || wasCollapsed {
       syncGridHighlightAndRefresh(panel: panel)
     }
   }
@@ -88,6 +75,10 @@ extension SquirrelInputController {
     let schema = SquirrelConfig()
     _ = schema.open(schemaID: schemaId, baseConfig: nil)
     gridState.spellerAlphabet = schema.getString("speller/alphabet") ?? ""
+    gridState.recognizerPatterns = schema.getStringMap("recognizer/patterns").values.compactMap { pattern in
+      guard !pattern.isEmpty else { return nil }
+      return try? NSRegularExpression(pattern: pattern)
+    }
     schema.close()
   }
 
@@ -120,6 +111,7 @@ extension SquirrelInputController {
 
     // Reserved comment marks index into librime's current page, grid cells into the whole list.
     gridState.commentMarks = specialCommentIndices.mapValues { marks in Set(marks.map { pageStart + $0 }) }
+    gridState.rimePageStart = pageStart
     gridState.rimePageSize = pageSize
     gridState.selectLabels = labels
     gridState.selectKeys = ctx.menu.select_keys.map { String(cString: $0) } ?? ""
@@ -174,13 +166,19 @@ extension SquirrelInputController {
       gridState.currentLayout = panel.buildGridLayout(packed: packed, state: gridState)
     }
 
-    let rawLength = rimeAPI.get_input(session).map { strlen($0) } ?? 0
+    let rawInput = rimeAPI.get_input(session).map { String(cString: $0) } ?? ""
+    let caretPos = rimeAPI.get_caret_pos(session)
     let context = SquirrelGridKeyContext(
       eventModifiers: eventModifiers,
-      isCaretInsidePreedit: rimeAPI.get_caret_pos(session) < rawLength,
+      isCaretInsidePreedit: caretPos < rawInput.utf8.count,
       isChordTyping: rimeAPI.get_option(session, "_chord_typing"),
       spellerAlphabet: gridState.spellerAlphabet,
       selectKeys: gridState.selectKeys,
+      rawInput: rawInput,
+      caretByteOffset: caretPos,
+      recognizerPatterns: gridState.recognizerPatterns,
+      rimePageStart: gridState.rimePageStart,
+      rimePageSize: gridState.rimePageSize,
       maxColumns: maxCols,
       visibleRows: panel.gridVisibleRowsConfig,
       pagingMode: panel.gridPagingModeConfig
@@ -195,10 +193,11 @@ extension SquirrelInputController {
     case .selectCandidate(let globalIndex):
       return selectGridCandidate(globalIndex: globalIndex)
     case .expandAndMove(let targetRowDelta):
-      gridState.isExpanded = true
-      gridState.packedRows = nil
-      fetchGridCandidates(minCount: max(gridState.candidates.count, (panel.gridVisibleRowsConfig + 4) * maxCols))
-      let packed = ensurePackedRows(panel: panel)
+      var packed = expandGridPreservingSelection(panel: panel, maxCols: maxCols)
+      if targetRowDelta > 0 {
+        ensureRowsLoaded(throughRow: gridState.activeRow + targetRowDelta + panel.gridVisibleRowsConfig + 2, maxCols: maxCols, panel: panel)
+        packed = ensurePackedRows(panel: panel)
+      }
       _ = gridState.applyVerticalMove(
         rowDelta: targetRowDelta,
         rows: packed.allRows,
@@ -249,26 +248,52 @@ extension SquirrelInputController {
 }
 
 private extension SquirrelInputController {
-  func mapGridKeyEvent(_ rimeKeycode: UInt32) -> SquirrelGridKeyEvent {
-    switch Int32(rimeKeycode) {
-    case XK_Down: return .down
-    case XK_Up: return .up
-    case XK_Left: return .left
-    case XK_Right: return .right
-    case XK_Page_Down: return .pageDown
-    case XK_Page_Up: return .pageUp
-    case XK_equal: return .equal
-    case XK_minus: return .minus
+  static let gridSpecialKeyMap: [Int32: SquirrelGridKeyEvent] = [
+    XK_Down: .down,
+    XK_Up: .up,
+    XK_Left: .left,
+    XK_Right: .right,
+    XK_Page_Down: .pageDown,
+    XK_Page_Up: .pageUp,
+    XK_equal: .equal,
+    XK_minus: .minus,
     // Space confirms the highlighted candidate in librime, and the grid keeps librime's highlight
     // in sync, so it is never a grid key. Schemas are free to give it another meaning.
-    case XK_space: return .other
-    case XK_KP_0...XK_KP_9: return .keypadDigit(Int(Int32(rimeKeycode) - XK_KP_0))
-    default:
-      if rimeKeycode >= 0x20 && rimeKeycode <= 0x7e, let scalar = UnicodeScalar(rimeKeycode) {
-        return .printable(String(scalar))
-      }
-      return .other
+    XK_space: .other
+  ]
+
+  func mapGridKeyEvent(_ rimeKeycode: UInt32) -> SquirrelGridKeyEvent {
+    let keycode = Int32(rimeKeycode)
+    if let mapped = Self.gridSpecialKeyMap[keycode] {
+      return mapped
     }
+    if (XK_KP_0...XK_KP_9).contains(keycode) {
+      return .keypadDigit(Int(keycode - XK_KP_0))
+    }
+    if rimeKeycode >= 0x20 && rimeKeycode <= 0x7e, let scalar = UnicodeScalar(rimeKeycode) {
+      return .printable(String(scalar))
+    }
+    return .other
+  }
+
+  @discardableResult
+  func expandGridPreservingSelection(panel: SquirrelPanel, maxCols: Int) -> SquirrelGridPackedRows {
+    let currentGlobalIndex = gridState.currentGlobalIndex()
+    gridState.isExpanded = true
+    gridState.packedRows = nil
+    gridState.currentLayout = nil
+    fetchGridCandidates(minCount: max(gridState.candidates.count, (panel.gridVisibleRowsConfig + 4) * maxCols))
+    let packed = ensurePackedRows(panel: panel)
+    if let target = currentGlobalIndex {
+      gridState.selectCandidate(
+        globalIndex: target,
+        in: packed.allRows,
+        visibleRows: panel.gridVisibleRowsConfig,
+        topMargin: panel.gridTopMarginConfig,
+        bottomMargin: panel.gridBottomMarginConfig
+      )
+    }
+    return packed
   }
 
   func performGridRightMove(panel: SquirrelPanel, maxCols: Int) -> Bool {
@@ -368,6 +393,7 @@ private extension SquirrelInputController {
       gridState.measureSignature = signature
       gridState.cellWidthCache = [:]
       gridState.packedRows = nil
+      gridState.currentLayout = nil
     }
     if let cached = gridState.packedRows,
        cached.candidateCount == gridState.candidates.count,
@@ -400,7 +426,10 @@ private extension SquirrelInputController {
     let cell = row.cells[layout.activeCellIndexInRow]
     gridState.activeRow = layout.activeRow
     gridState.activeCellIndex = layout.activeCellIndexInRow
-    _ = rimeAPI.highlight_candidate(session, cell.globalIndex)
+    if rimeAPI.highlight_candidate(session, cell.globalIndex) {
+      let pageSize = max(1, gridState.rimePageSize)
+      gridState.rimePageStart = (cell.globalIndex / pageSize) * pageSize
+    }
     updateInlineCandidate()
     presentGridLayout(layout, panel: panel)
   }
