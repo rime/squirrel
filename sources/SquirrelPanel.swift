@@ -8,12 +8,15 @@
 import AppKit
 
 final class SquirrelPanel: NSPanel {
-  private let view: SquirrelView
-  private let back: NSView
+  let view: SquirrelView
+  let back: NSView
+  let gridGlassBack: NSView?
+  let gridBlurBack: NSVisualEffectView
   var inputController: SquirrelInputController?
 
   var position: NSRect
-  private var screenRect: NSRect = .zero
+  private(set) var screenRect: NSRect = .zero
+  private(set) var visibleScreenRect: NSRect = .zero
   private var maxHeight: CGFloat = 0
 
   private var statusMessage: String = ""
@@ -21,7 +24,7 @@ final class SquirrelPanel: NSPanel {
 
   private var preedit: String = ""
   private var selRange: NSRange = .empty
-  private var caretPos: Int = 0
+  private(set) var caretPos: Int = 0
   private var candidates: [String] = .init()
   private var comments: [String] = .init()
   private var labels: [String] = .init()
@@ -32,11 +35,14 @@ final class SquirrelPanel: NSPanel {
   private var page: Int = 0
   private var lastPage: Bool = true
   private var pagingUp: Bool?
+  var gridPresentation = SquirrelGridPanelState()
 
   init(position: NSRect) {
     self.position = position
     self.view = SquirrelView(frame: position)
     self.back = Self.makeBackgroundView()
+    self.gridGlassBack = Self.makeGridGlassBackdrop()
+    self.gridBlurBack = Self.makeGridBlurBackdrop()
     super.init(contentRect: position, styleMask: .nonactivatingPanel, backing: .buffered, defer: true)
     self.level = .init(Int(CGShieldingWindowLevel()))
     self.hasShadow = true
@@ -46,8 +52,15 @@ final class SquirrelPanel: NSPanel {
     back.layer?.mask = view.shape
     let contentView = NSView()
     contentView.addSubview(back)
+    if let gridGlassBack {
+      contentView.addSubview(gridGlassBack)
+    }
+    contentView.addSubview(gridBlurBack)
     contentView.addSubview(view)
     contentView.addSubview(view.textView)
+    contentView.addSubview(view.gridOverlayView)
+    contentView.addSubview(view.gridActivePillView)
+    contentView.addSubview(view.gridHighlightOverlayView)
     self.contentView = contentView
   }
 
@@ -66,6 +79,11 @@ final class SquirrelPanel: NSPanel {
 
   // swiftlint:disable:next cyclomatic_complexity
   override func sendEvent(_ event: NSEvent) {
+    if view.gridLayout != nil {
+      handleGridEvent(event)
+      super.sendEvent(event)
+      return
+    }
     switch event.type {
     case .leftMouseDown:
       let (index, _, pagingUp) =  view.click(at: mousePosition())
@@ -145,6 +163,7 @@ final class SquirrelPanel: NSPanel {
   func hide() {
     statusTimer?.invalidate()
     statusTimer = nil
+    resetGridPresentation()
     orderOut(nil)
     maxHeight = 0
   }
@@ -290,6 +309,16 @@ final class SquirrelPanel: NSPanel {
     show()
   }
 
+  func updateGrid(_ layout: SquirrelGridLayout, preedit: String, selRange: NSRange, caretPos: Int) {
+    self.preedit = preedit
+    self.selRange = selRange
+    self.caretPos = caretPos
+    statusMessage = ""
+    statusTimer?.invalidate()
+    statusTimer = nil
+    showGrid(layout)
+  }
+
   func updateStatus(long longMessage: String, short shortMessage: String) {
     let theme = view.currentTheme
     switch theme.statusMessageType {
@@ -319,7 +348,7 @@ final class SquirrelPanel: NSPanel {
   }
 }
 
-private extension SquirrelPanel {
+extension SquirrelPanel {
   func mousePosition() -> NSPoint {
     var point = NSEvent.mouseLocation
     point = self.convertPoint(fromScreen: point)
@@ -329,13 +358,17 @@ private extension SquirrelPanel {
   func currentScreen() {
     if let screen = NSScreen.main {
       screenRect = screen.frame
+      visibleScreenRect = screen.visibleFrame
     }
     for screen in NSScreen.screens where screen.frame.contains(position.origin) {
       screenRect = screen.frame
+      visibleScreenRect = screen.visibleFrame
       break
     }
   }
+}
 
+private extension SquirrelPanel {
   func maxTextWidth() -> CGFloat {
     let theme = view.currentTheme
     let font: NSFont = theme.font
@@ -351,6 +384,7 @@ private extension SquirrelPanel {
 
   // swiftlint:disable:next cyclomatic_complexity
   func show() {
+    leaveGridPresentation()
     currentScreen()
     let theme = view.currentTheme
     if theme.native || view.darkTheme.available {
