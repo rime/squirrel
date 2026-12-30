@@ -39,10 +39,14 @@ final class SquirrelPanel: NSPanel {
     self.back = Self.makeBackgroundView()
     super.init(contentRect: position, styleMask: .nonactivatingPanel, backing: .buffered, defer: true)
     self.level = .init(Int(CGShieldingWindowLevel()))
-    self.hasShadow = true
+    self.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .ignoresCycle, .transient]
+    self.hasShadow = false
     self.isOpaque = false
     self.backgroundColor = .clear
+    self.ignoresMouseEvents = true
+    self.alphaValue = 0
     back.wantsLayer = true
+    back.isHidden = true
     back.layer?.mask = view.shape
     let contentView = NSView()
     contentView.addSubview(back)
@@ -145,7 +149,14 @@ final class SquirrelPanel: NSPanel {
   func hide() {
     statusTimer?.invalidate()
     statusTimer = nil
-    orderOut(nil)
+    // Keep the panel ordered instead of calling orderOut(nil): on macOS 26+,
+    // ordering the app's only window in and out repeatedly triggers
+    // UIIntelligenceSupport XPC reconnects and CoreSpotlight donations.
+    alphaValue = 0
+    ignoresMouseEvents = true
+    acceptsMouseMovedEvents = false
+    hasShadow = false
+    back.isHidden = true
     maxHeight = 0
   }
 
@@ -514,6 +525,8 @@ private extension SquirrelPanel {
       back.isHidden = true
     }
 
+    hasShadow = true
+    ignoresMouseEvents = false
     alphaValue = theme.alpha
     invalidateShadow()
     orderFront(nil)

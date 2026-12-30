@@ -66,6 +66,7 @@ final class SquirrelApplicationDelegate: NSObject, NSApplicationDelegate, SPUSta
     NotificationCenter.default.removeObserver(self)
     DistributedNotificationCenter.default().removeObserver(self)
     panel?.hide()
+    panel?.orderOut(nil)
     if let item = statusItem {
       NSStatusBar.system.removeStatusItem(item)
       statusItem = nil
